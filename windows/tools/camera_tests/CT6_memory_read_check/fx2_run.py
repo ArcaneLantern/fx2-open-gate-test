@@ -168,9 +168,14 @@ WRITE_STEPS = {
     # read-only check of the same sites (map only). After S16, its put back before S17 (fx2_apply.py --dsq-menu). Emulated; NOT RUN on an FX2.
     "U37": ("libJit_fx2_U37.so", "e8737c57dc2afc403cdcaf638615011227081d36b2799ffbd896f46ee24058f6", "apply the De-Squeeze Display menu dsqmenu_fx2_v1 (3:2, 2:1, 2.25:1, 2.39:1, 2.55:1, 1.33V, 1.5V, 1.6V, 1.7V in movie and stills, a custom key)"),
     "U38": ("libJit_fx2_U38.so", "38c82cf261bd55cf7ba2f5da2f0e707f1de758fd5cd768b54c4c0d927ae9affb", "put back the De-Squeeze Display menu dsqmenu_fx2_v1"),
+    # LOCAL (2026-11-28): the viewfinder at 3:2. The 4:3 viewfinder letterboxes the open gate's squeezed 16:9 display picture, but it
+    # follows De-Squeeze Display: E16 makes the 1.3x entry 1.5:1 (helper/expected_words_dsq32_fx2_v1.h), so 1.3x shows the true 3:2 frame
+    # in the viewfinder and on the rear screen. On top of S16 only; the same two words as A16 (one or the other). Display only.
+    "E16": ("libJit_fx2_E16.so", "2358983cf12c11b6d3d25a06bc0f4e926a550453a05abdc2d6b15937b9ca18dc", "LOCAL: De-Squeeze Display 1.3x entry shows 3:2 (1.5:1), the true open-gate shape in the viewfinder (dsq32_fx2_v1, on top of S16)"),
+    "E17": ("libJit_fx2_E17.so", "45759dbcb7575166d322a5ac5d7361bd4bc747666baaa105ead402f0ba65c5ee", "LOCAL: put back S16's 1.3x shape (1.95:1) after E16"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700}[k[0]] + int(k[1:])
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800}[k[0]] + int(k[1:])
                for k in WRITE_STEPS})
 # Pull request 19 of the public repo (a contributor's, merged 2026-11-29; folded into the map the same day, libraries byte for byte):
 # Steps that change one instruction of appFw.so's in-memory code (helper_fx2/rdhevc.c, s25hevc.c): XAVC S 4K 4:2:2 10-bit records
