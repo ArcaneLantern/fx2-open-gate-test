@@ -159,6 +159,17 @@ WRITE_STEPS = {
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500}[k[0]] + int(k[1:])
                for k in WRITE_STEPS})
+# Steps that change one instruction of appFw.so's in-memory code (helper_fx2/rdhevc.c, s25hevc.c): XAVC S 4K 4:2:2 10-bit records
+# HEVC (VideoParamComb 2 -> 7) on its native sensor drive, so a PAL FX2 gets 4K 25p HEVC (see hevc25p.md). Each helper checks a
+# SHA-256 of the whole function, the word and its code mapping before it writes, and reads the word back. Battery out undoes it.
+APP_CODE_STEPS = {
+    "rdD": ("libJit_fx2_rdD.so", "ce3d2e38c04657dea0d8673901b62520684bb3a627d1a44c1f316eaf6dc0a88e"),    # record VPC 2 -> 7 (appFw+0x390fa3c)
+    "rdE": ("libJit_fx2_rdE.so", "8d7c06c3d3790b94e2600cb9a6972e7a45ea688f8030342d4c794c722ccbcdc3"),    # put back
+    "s25D": ("libJit_fx2_s25D.so", "be3e0cec51f727c910aa2538483b36e7c30497877ef73f8449993e66540b3dcd"),  # status/remaining VPC 2 -> 7 (appFw+0x390890c)
+    "s25E": ("libJit_fx2_s25E.so", "83cf7e522ba272eafd847a672c3d352c520126194a7751a7153af513b95c849e"),  # put back
+}
+PINS.update(APP_CODE_STEPS)
+LEVELS.update({k: 195 + i for i, k in enumerate(APP_CODE_STEPS)})
 WHICH = "check"
 FULL_HEIGHT_COLUMN = 5          # the register-matrix column of the full-height read-out (ogsq_fx2_v1's S0: mode 0x8c0 column 6 -> 5, as on the A7 IV)
 
@@ -536,7 +547,7 @@ def selftest(lib):
     else:
         check(f.get("ready") and not f.get("identity_differs"), "normal run: the %s helper reports a stock 1.01 camera as READY" % sim.how)
     if sim.how == "emulated":
-        want_sites = [x for x in expected()["cp_sites"] if not (WHICH == "dump" and x.get("check_only"))]     # v5: pal_* in the check only
+        want_sites = [x for x in expected()["cp_sites"] if not (WHICH == "dump" and x.get("check_only")) and WHICH not in APP_CODE_STEPS]     # v5: pal_* in the check only
         check(len(f["coprocessor_sites"]) == len(want_sites) and f["avcam_stock"] == 101 and len(f["libmpr_sites"]) == expected()["lm_sites"] == 6,
               "normal run: every coprocessor site, 6 libmpr (4 rows, 2 MP4 header heights) and 101 av-cam sites are reported")
         check(sum(1 for x in f["coprocessor_sites"] if x["name"].startswith("rawbuf_") and x["state"] == "STOCK") == 4,
