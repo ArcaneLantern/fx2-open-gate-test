@@ -44,7 +44,15 @@ PLANS = {
     # A16 alone ran on this FX2 2026-11-27 on top of S16 and showed the 2.25:1 preview.
     "og2560a": ("check", "L13", "H5", "L16", "L19", "S16", "A16"),
     "og57a": ("check", "L13", "K5", "K16", "K19", "S16", "A16"),
+    # Open gate beyond 5.7K (og_beyond57k/README.md). PAL only (mode 0x880, XAVC S 4K 25p): each ran on a PAL FX2 1.01, 2026-11-28.
+    # From 6144x4096 up record 4:2:0 8-bit (100M). End with a battery pull: do not change the file format or frame rate while applied.
+    "og5760x4224": ("check", "L13", "V5", "V16", "V19", "S16"),
+    "og6144x3968": ("check", "L13", "X5", "X16", "X19", "S16"),
+    "og6144x4096": ("check", "L13", "Z5", "Z16", "Z19", "S16"),   # 3:2, square pixels; output units 30.8 -> 32.5 MB
+    "og6528x4224": ("check", "L13", "T5", "T16", "T19", "S16"),   # output units 34.7 MB
+    "og6528x4288": ("check", "L13", "D5", "D16", "D19", "S16"),   # 28 MP, the largest that ran; output units 35.3 MB
 }
+PAL_ONLY = {"og5760x4224", "og6144x3968", "og6144x4096", "og6528x4224", "og6528x4288"}   # their sensor steps are mode 0x880's
 
 
 def what(step):
@@ -204,6 +212,8 @@ def main():
     global FAMILY
     family = A.choose_family(a, a.go and not a.dry_run)   # --ntsc / --pal, else the newest saved check, else asked (live)
     plan = tuple(A.PAL_STEPS.get(s, s) for s in PLANS[a.plan]) if family == "PAL" else PLANS[a.plan]
+    if a.plan in PAL_ONLY and family != "PAL":
+        raise SystemExit("%s is for a camera set to PAL (mode 0x880, 25p); this run is %s. Nothing was sent." % (a.plan, family))
     libs = {}
     for step in plan:
         if step not in F.WRITE_STEPS and step != "check":
