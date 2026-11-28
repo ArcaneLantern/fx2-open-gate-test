@@ -51,12 +51,30 @@ PLANS = {
     "og6144x4096": ("check", "L13", "Z5", "Z16", "Z19", "S16"),   # 3:2, square pixels; output units 30.8 -> 32.5 MB
     "og6528x4224": ("check", "L13", "T5", "T16", "T19", "S16"),   # output units 34.7 MB
     "og6528x4288": ("check", "L13", "D5", "D16", "D19", "S16"),   # 28 MP, the largest that ran; output units 35.3 MB
+    # HEVC at 25p on PAL (hevc25p.md): XAVC S 4K 25p 4:2:2 10-bit records HEVC (VideoParamComb 2 -> 7) on its native sensor drive.
+    # Set XAVC S 4K 25p 140M 4:2:2 10-bit before recording; do not use S 4K 24p 200M/280M while applied. Battery pull or the restore.
+    "s4khevc": ("check", "rdD", "s25D"),                                  # 4K 25p HEVC 4:2:2 10-bit (ran 2026-11-28)
+    "s4khevc_restore": ("check", "rdE", "s25E"),
+    "og57hevc": ("check", "L13", "K5", "K16", "K19", "S16", "rdD", "s25D"),  # 5760x3840 25p HEVC 4:2:2 10-bit, ~300 Mb/s (ran 2026-11-28)
 }
-PAL_ONLY = {"og5760x4224", "og6144x3968", "og6144x4096", "og6528x4224", "og6528x4288"}   # their sensor steps are mode 0x880's
+PAL_ONLY = {"og5760x4224", "og6144x3968", "og6144x4096", "og6528x4224", "og6528x4288",   # their sensor steps are mode 0x880's
+            "s4khevc", "s4khevc_restore", "og57hevc"}                                     # HS 4K has 24p/30p on NTSC already; untried there
+
+
+APP_CODE_WHAT = {
+    "rdD": "change appFw.so's code: the record path's XAVC S 4K 4:2:2 10-bit VideoParamComb 2 -> 7 (AVC -> HEVC), one instruction",
+    "rdE": "put back rdD (record VideoParamComb 7 -> 2)",
+    "s25D": "change appFw.so's code: the status / remaining-time copy of the same VideoParamComb 2 -> 7, one instruction",
+    "s25E": "put back s25D (VideoParamComb 7 -> 2)",
+}
 
 
 def what(step):
-    return F.WRITE_STEPS[step][2] if step in F.WRITE_STEPS else "the read-only check (fx2read): identity, every site stock or target, nothing written"
+    if step in F.WRITE_STEPS:
+        return F.WRITE_STEPS[step][2]
+    if step in F.APP_CODE_STEPS:
+        return APP_CODE_WHAT[step]
+    return "the read-only check (fx2read): identity, every site stock or target, nothing written"
 
 
 FAMILY = None      # live runs: "NTSC" or "PAL", the family the plan's sensor-side step was picked for (set in main)
@@ -66,6 +84,9 @@ def step_ok(step, facts):
     s3 = facts["s3"]
     if step in F.WRITE_STEPS:
         return s3["ok"], s3["outcome"]
+    if step in F.APP_CODE_STEPS:                       # these print no identity section: their own guards and the read-back decide
+        name = "rdhevc" if step.startswith("rd") else "s25hevc"
+        return bool(facts.get("header_ok") and s3.get("ready") and ("fx2read_v5 %s " % name) in s3.get("header", "")), s3.get("verdict", "no verdict")
     ready = (facts.get("header_ok") and s3.get("ready") and not s3.get("identity_differs") and s3.get("identity_same", 0) > 0
              and any(v in s3.get("header", "") for v in ("fx2read_v1 ", "fx2read_v2 ", "fx2read_v3 ", "fx2read_v4 ", "fx2read_v5 ")))
     if ready and FAMILY:
@@ -152,6 +173,10 @@ def simulate_batch(plan, libs):
     canned = R.run_helper
 
     def run_helper(data):
+        if F.WHICH in F.APP_CODE_STEPS:
+            name = "rdhevc" if F.WHICH.startswith("rd") else "s25hevc"
+            return (("fx2read fx2read_v5 %s apply for ILME-FX2 1.01; WRITES the camera application's RAM only (simulated)\n"
+                     "VERDICT READY (simulated)\n== done\n" % name).encode(), "replayed")
         return (replay, "replayed") if F.WHICH == "check" else canned(data)
     c.use_pmca()
     session = c.Session("simulated", write=False, test="CT6")
@@ -216,7 +241,7 @@ def main():
         raise SystemExit("%s is for a camera set to PAL (mode 0x880, 25p); this run is %s. Nothing was sent." % (a.plan, family))
     libs = {}
     for step in plan:
-        if step not in F.WRITE_STEPS and step != "check":
+        if step not in F.WRITE_STEPS and step not in F.APP_CODE_STEPS and step != "check":
             raise SystemExit("%s is not a step of this kit. Nothing was sent." % step)
         libs[step] = F.use(step)                       # the pinned build, or it stops here
     session, sent = offline_checks(plan, libs)
