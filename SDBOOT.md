@@ -1,6 +1,6 @@
 # FX2 start-up loader ("sdboot"): open gate at power-on, without a computer
 
-**Experimental. Built and tested in emulation only (2026-11-28). It has not run on a camera.** Firmware 1.01 only.
+**Experimental. Firmware 1.01 only.** Read [Before you install: what this can do](#before-you-install-what-this-can-do) first.
 This page replaces the notes of the `sdboot-research` branch (`sdboot_research/`), whose hook it rebuilds.
 
 ## Where the first attempt was stuck (short report)
@@ -66,7 +66,8 @@ own source, with the same four changes the encoder levels already had - the map 
 bytes are read through its memory file. Sites, guards, the identity lines and the verdict rule are unchanged, so a stock camera
 gives `VERDICT READY` and an applied one gives `TARGET`, exactly as the check does from inside.
 
-Not yet run on a camera: this build is new. `X21` replaces `check` in the `check` plan; `X18` stays in the build but no plan uses it.
+Run on a camera (2026-11-27), and again inside steps 2 and 3: `X21` reports `VERDICT READY` from outside the camera application.
+`X21` replaces `check` in the `check` plan; `X18` stays in the build but no plan uses it.
 
 ## Ran on a camera: the fix works (2026-11-27, ILME-FX2 1.01, NTSC)
 
@@ -91,7 +92,7 @@ fx2boot[usb]: END: plan check, every step done
 The `file /libmpr.so ... mapped 0x7f5cd0e000` line is the check reaching the camera application's own copy of the library, which is
 exactly what the old build could not do.
 
-Still not run on a camera: steps 2 and 3 (the apply at a power-on, and the install on flash).
+Both of these have since run on a camera: step 2 below, and step 3 (the install on flash).
 
 ## Step 2 ran on a camera: both open-gate modes (2026-11-27/28, ILME-FX2 1.01, NTSC)
 
@@ -147,14 +148,17 @@ the switch is flipped to MOVIE; inserting the card afterwards does nothing until
 Every command is a plan of `fx2_batch.py` (one USB connection). The launchers in `windows/` and `macos/` are named after them.
 Camera on STILL, fresh power-on, USB (Mass Storage) in. Each step stands on the one before.
 
+**Steps 1 and 2 write no flash and are undone by a battery pull. Step 3 is a flash write — read
+[Before you install](#before-you-install-what-this-can-do) first.**
+
 | # | Launcher | Writes | What to expect |
 |---|---|---|---|
 | 1 | `loader_try_readonly` | RAM only, and reads only | Then `loader_status`: `X21: read; VERDICT READY`. This shows the helper can reach the coprocessor and the application from outside. |
 | 2 | `loader_try_open_gate` | RAM only; camera memory as the kit's apply does | Then `loader_status`: five steps DONE. Unplug, set MOVIE, record: 3840x2560. A battery change undoes all of it. **Ran on a camera 2026-11-27: 3840x2560, 34 s, 816 frames, 4:2:2 10-bit, clean decode.** |
-| 2 (5.7K) | `loader_try_57k` | RAM only; the same, with the plan `og57` | `loader_status`: `L13 K5 K16 X22 S16` each DONE. Unplug, set MOVIE, record: **5760x3840** at 300 Mbps. Needs a V90 card or CFexpress Type A. A battery change undoes it. |
-| 3 | `loader_install_open_gate` | **FLASH** | Battery out 10 s. Switch on on STILL, wait 20 s, `loader_status`: the log shows `fx2boot[1]` and five steps DONE. |
+| 2 (5.7K) | `loader_try_57k` | RAM only; the same, with the plan `og57` | `loader_status`: `L13 K5 K16 X22 S16` each DONE. Unplug, set MOVIE, record: **5760x3840** at 300 Mbps. Needs a V90 card or CFexpress Type A. A battery change undoes it. **Ran on a camera 2026-11-27: 5760x3840, 20 s, 480 frames, 300.2 Mbps, clean decode.** |
+| 3 | `loader_install_open_gate` | **FLASH — read the warning above** | Battery out 10 s. Switch on on STILL, wait 20 s, `loader_status`: the log shows `fx2boot[1]` and five steps DONE. |
 | 4 | (switch off and on, battery in) | | `loader_status`: `fx2boot[2]`, four steps DONE and `X19: NOTHING TO DO`. |
-| 5 | `loader_uninstall` | **FLASH** (removes) | `loader_status`: nothing installed. |
+| 5 | `loader_uninstall` | **FLASH** (removes) | `loader_status`: nothing installed. Run this before a firmware update. |
 
 If step 1 does not give those two lines, stop there and send the session folders: nothing was written.
 
@@ -166,8 +170,37 @@ If step 1 does not give those two lines, stop there and send the session folders
 - A battery change does **not** remove an installed loader. It removes everything steps 1 and 2 did.
 - Uninstall before a firmware update.
 
+## Before you install: what this can do
+
+This loader writes `/etc/ld.so.preload` and a folder in `/etc` on a **writable** flash partition (`nflasha10`). That single hook
+file is read by the camera's dynamic loader for **every program the camera starts**, before any check of ours runs.
+
+**If the hook misbehaves, the camera can become unusable and normal recovery may not be possible.** A hook that starts a helper
+when it should not, or a hook file that is damaged on flash, affects every program at start-up. The usual escapes can then be
+closed: the camera may not settle into mass-storage mode long enough to run the uninstall over USB, and the firmware updater
+**does not rewrite `nflasha10`** — a same-version (or any) card update will not remove a hook that is already there. A camera in
+that state needs Sony service or a hardware route, not another try over USB.
+
+Before you install, accept all four of these:
+
+1. **A flash install is not undone by a battery pull.** Only `loader_uninstall` removes it. A firmware update does **not** — see
+   the paragraph above.
+2. **Test with the RAM-only steps first** (steps 1 and 2 below). They write no flash. Do not install until those behave on *your*
+   camera.
+3. **Keep a card in at every power-on while installed.** The card is the on/off switch: with the card out, the helper stops before
+   reading the plan. Powering on with no card is the safe state.
+4. **Know your uninstall before you install.** Confirm `loader_uninstall` runs against your camera *before* you install, so you
+   know the way back works.
+
+If you cannot accept all four, do not run the install step. Steps 1 and 2 give you the open gate with no flash written, and a
+battery pull returns the camera to stock.
+
 ## What can go wrong, plainly
 
+- **A battery pull does not apply the patch with this build.** It is the one behaviour that does not work as it should. The hook
+  decides whether to start the helper from the kernel's count of completed suspends (`/sys/kernel/debug/suspend_stats`), and it
+  does nothing when that reads `0` — which is exactly what a cold boot (battery out and in) gives. A **power switch off and on**
+  works. Until this is changed, treat "battery out" as the way to *undo* the patch, not the way to apply it.
 - Not tested on a camera: whether the camera's message library answers a process outside the application; the timing after
   power-on; the FAT partition's behaviour; whether a camera with Bluetooth and Wi-Fi off starts any program at power-on (if not,
   the hook never runs). Steps 1 and 2 exist to find these out without writing flash.
@@ -197,7 +230,8 @@ If step 1 does not give those two lines, stop there and send the session folders
   the state the helper would see (`ON`/`OFF`) before the raw block-device lines.
 
   Tested offline in isolation (the gate's own text against a fake /dev): card out stops, `mmcb1` present proceeds, `mmcb` alone
-  proceeds with its own line, and `run now` with no card proceeds. Still not run on a camera.
+  proceeds with its own line, and `run now` with no card proceeds. Run on a camera as part of step 3 (it stopped the helper when the
+  card was out).
 
 The full notes, with the evidence for each statement, are `a7iv_map\modding\FX2_SDBOOT.md` in the author's map; the sources and
 the emulation are in `windows/tools/camera_tests/CT6_memory_read_check/helper_fx2/sdboot/`.

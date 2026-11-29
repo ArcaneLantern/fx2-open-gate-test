@@ -380,11 +380,16 @@ It changes only the preview, not the recorded file. The firmware also has 1.65x 
 
 **To remove only the screen step:** set STILL and run `windows/screen_putback.cmd`.
 
-## Open gate at power-on, without a computer (experimental; not yet run on an FX2)
+## Open gate at power-on, without a computer (experimental)
 
-`SDBOOT.md` describes a start-up loader that applies the 3840 × 2560 open gate by itself when the camera is switched on on STILL. It grew out of a tester's research branch; that page also says, in short, where that first attempt was stuck and why.
+`SDBOOT.md` describes a start-up loader that applies the 3840 × 2560 open gate (or 5.7K) by itself when the camera is switched on
+on STILL. It grew out of a tester's research branch; that page also says, in short, where that first attempt was stuck and why.
 
-- It is tested in emulation only. Its launchers are `loader_*` in `windows/` and `macos/`.
+- Steps 1 and 2 (RAM only) and step 3 (the install on flash) ran on an ILME-FX2, firmware 1.01: 3840 × 2560 and 5760 × 3840 both
+  recorded cleanly, and 5.7K applied by itself at a power-on with no computer attached.
+- **Read the warning in `SDBOOT.md` before installing.** An installed loader writes `/etc/ld.so.preload` on a writable flash
+  partition; a misbehaving hook there can leave a camera that normal recovery cannot fix.
+- Its launchers are `loader_*` in `windows/` and `macos/`.
 - `loader_try_readonly` and `loader_try_open_gate` write nothing to flash: a battery change removes everything they did. Start with those, in that order.
 - `loader_install_*` **writes the camera's flash**. A battery change does not undo it; `loader_uninstall` does.
 - The phone app does not have these steps.
