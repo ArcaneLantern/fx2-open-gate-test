@@ -1,6 +1,6 @@
 # FX2 open gate: test kit (firmware 1.01)
 
-<p><b>New (2026-11-29, kit 1.0): the De-Squeeze Display menu, ported from the A7 IV. Not yet run on an FX2.</b> MENU &gt; Display Option &gt; De-Squeeze Display then offers 3:2, 2:1, 2.25:1, 2.39:1, 2.55:1 and, for an anamorphic lens turned 90°, 1.33V / 1.5V / 1.6V / 1.7V. It works in movie and on stills, and can go on a custom key. Use <code>open_gate_3840x2560_dsq_menu</code>, or add <code>--dsq-menu</code> to any state with the screen step (a box in the desktop window, an option in the app). See "The De-Squeeze Display menu". Every launcher now shows the kit's version when it starts.</p>
+<p><b>New (2026-11-29, kit 1.0): the De-Squeeze Display menu, ported from the A7 IV. It works on an FX2 set to PAL with the 3840 × 2560 open gate (issue #21): every choice, in movie and on stills, and the put back.</b> MENU &gt; Display Option &gt; De-Squeeze Display then offers 3:2, 2:1, 2.25:1, 2.39:1, 2.55:1 and, for an anamorphic lens turned 90°, 1.33V / 1.5V / 1.6V / 1.7V. It works in movie and on stills, and can go on a custom key. Use <code>open_gate_3840x2560_dsq_menu</code>, or add <code>--dsq-menu</code> to any state with the screen step (a box in the desktop window, an option in the app). See "The De-Squeeze Display menu". Every launcher now shows the kit's version when it starts.</p>
 
 <p><b>New (2026-11-27, issue #7): a 5760 × 3840 (5.7K) test and XAVC S-I 4K, on NTSC and PAL. Not yet run on an FX2</b>: please try <code>open_gate_5760x3840_test</code> (PAL: <code>open_gate_5760x3840_pal</code>), see "5.7K and XAVC S-I".</p>
 
@@ -84,7 +84,7 @@
 | `open_gate_3840x2560_si_test.cmd` | The 3840 × 2560 open gate **plus XAVC S-I 4K** (one more encoder step). The S-I step is not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_5760x3840_si_test.cmd` | The 5.7K test **plus XAVC S-I 4K**. Not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_putback_3840x2560_si.cmd`, `open_gate_putback_5760x3840_si.cmd` | Put the S-I states back without a battery pull | Yes: memory only |
-| `open_gate_3840x2560_dsq_menu.cmd` | **The 3840 × 2560 open gate with the De-Squeeze Display menu** (kit 1.0): `open_gate_3840x2560_test` plus one more step, U37. Nine preview choices in movie and on stills, and a custom key. NTSC or PAL as the check reads it. The menu step is not yet run on an FX2 | **Yes: memory only** (and Sony's De-Squeeze Display setting goes to Off, see below) |
+| `open_gate_3840x2560_dsq_menu.cmd` | **The 3840 × 2560 open gate with the De-Squeeze Display menu** (kit 1.0): `open_gate_3840x2560_test` plus one more step, U37. Nine preview choices in movie and on stills, and a custom key. NTSC or PAL as the check reads it. Ran on a PAL FX2 (issue #21); not yet run on NTSC | **Yes: memory only** (and Sony's De-Squeeze Display setting goes to Off, see below) |
 | `open_gate_putback_3840x2560_dsq_menu.cmd` | Puts it back without a battery pull. **Set the menu to 3:2 first** | Yes: memory only |
 | `test7_frontend_hold.cmd` | **Test 7, the fallback** (fourth kit): raw write buffer, sensor step L5, one code word that keeps the first-scaler size (F16), output size, encoder. Only if test 5 gives no picture. Not yet run on an FX2 | **Yes: memory only** |
 | `macos/arm_open_gate.command` (macOS only) | **Arm, then plug in** (a tester's addition, 2026-11-26): asks the Mac password once, waits up to 15 minutes for the FX2, and the moment it connects runs the read-only check and the 3840 × 2560 steps (L13, H5, L16, L19, S16) **in one USB connection** (`fx2_batch.py`). Nothing is written unless that check, in the same connection, says VERDICT READY for an ILME-FX2 1.01. A notification says Done. Ran on an FX2 1.01: check + 5 steps DONE in a 6.9 s session, 3840 × 2560 clips | **Yes: memory only** |
@@ -121,7 +121,7 @@ If macOS refuses to open a .command file ("unidentified developer" or "could not
 
 ## Android (not run on a phone or camera yet)
 
-**App 1.0 (2026-11-29): the De-Squeeze Display menu.** The new *De-Squeeze Display menu* option adds the menu step to every state and put back with the screen step (not to the tests): see "The De-Squeeze Display menu". The app shows version 1.0, the same number as the launchers. Not yet run on an FX2.
+**App 1.0 (2026-11-29): the De-Squeeze Display menu.** The new *De-Squeeze Display menu* option adds the menu step to every state and put back with the screen step (not to the tests): see "The De-Squeeze Display menu". The app shows version 1.0, the same number as the launchers. The menu ran on a PAL FX2 from the macOS launchers (issue #21); the app option is not yet run on an FX2.
 
 **App 0.9 (2026-11-29): new screen.** It scrolls at any text size, with *Setup* and *Log* tabs; *Self-test*, *Dry run*, *USB devices* and *Export logs* are under *Tools*; a run shows its last line, whether the camera is on USB and then the result in a bar at the bottom, and *Share zip* sends the exported logs from the phone. The buttons run the same steps as before.
 
@@ -232,7 +232,9 @@ What was checked for the FX2 in particular, in emulation against the FX2's own c
 
 **Please send** the zipped `windows/camera_private` folder, MediaInfo's size, frame rate and bit rate for a clip, and what the rear screen showed.
 
-## The De-Squeeze Display menu (kit 1.0, 2026-11-29; not yet run on an FX2)
+## The De-Squeeze Display menu (kit 1.0, 2026-11-29; works on a PAL FX2, issue #21)
+
+**Ran on an FX2 set to PAL (2026-11-29, issue #21):** `open_gate_3840x2560_dsq_menu` from a battery pull on STILL, with the check READY and L13, P5, L16, L19, S16 and U37 all DONE in one USB connection. All nine choices worked, in movie and on stills. A clip came out at 3840 × 2560, 25 fps. The put back (menu set to 3:2 first) ran U38, S17, L20, L17, P6 and L14, all DONE, and brought back Sony's Off / 1.3x / 2.0x. Not yet run: NTSC, and `--dsq-menu` with the 5.7K and S-I states.
 
 This is the A7 IV kit's De-Squeeze Display menu, ported to the FX2. Once it is applied, **MENU > Display Option > De-Squeeze Display** offers nine choices in place of Sony's Off / 1.3x / 2.0x:
 
