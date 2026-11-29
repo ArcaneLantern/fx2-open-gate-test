@@ -250,8 +250,13 @@ def main():
     a = ap.parse_args()
     import fx2_apply as A
     global FAMILY
-    family = A.choose_family(a, a.go and not a.dry_run)   # --ntsc / --pal, else the newest saved check, else asked (live)
-    plan = tuple(A.PAL_STEPS.get(s, s) for s in PLANS[a.plan]) if family == "PAL" else PLANS[a.plan]
+    if a.plan.startswith("loader_"):
+        # The loader plans have no sensor-side step, and the way back (status, off, on, uninstall) must not ask or depend on a saved check.
+        family = None
+        plan = PLANS[a.plan]
+    else:
+        family = A.choose_family(a, a.go and not a.dry_run)   # --ntsc / --pal, else the newest saved check, else asked (live)
+        plan = tuple(A.PAL_STEPS.get(s, s) for s in PLANS[a.plan]) if family == "PAL" else PLANS[a.plan]
     if a.plan in PAL_ONLY and family != "PAL":
         raise SystemExit("%s is for a camera set to PAL (mode 0x880, 25p); this run is %s. Nothing was sent." % (a.plan, family))
     flash = [s for s in plan if s in F.LOADER_FLASH]
@@ -261,7 +266,7 @@ def main():
             raise SystemExit("%s is not a step of this kit. Nothing was sent." % step)
         libs[step] = F.use(step)                       # the pinned build, or it stops here
     session, sent = offline_checks(plan, libs)
-    print("FX2 1.01, batch %s (%s): %d steps in one connection: %s" % (a.plan, family, len(plan), " ".join(plan)))
+    print("FX2 1.01, batch %s%s: %d steps in one connection: %s" % (a.plan, (" (%s)" % family) if family else "", len(plan), " ".join(plan)))
     for n, step in enumerate(plan, 1):
         print("  %d. %s  %s  (library %s...)" % (n, step, what(step), F.PINS[step][1][:16]))
     print("Offline: every library pinned, the kit's refusals and self-test passed for each, and the whole batch ran on the simulated camera "

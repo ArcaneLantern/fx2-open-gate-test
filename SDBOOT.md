@@ -156,9 +156,11 @@ Camera on STILL, fresh power-on, USB (Mass Storage) in. Each step stands on the 
 | 1 | `loader_try_readonly` | RAM only, and reads only | Then `loader_status`: `X21: read; VERDICT READY`. This shows the helper can reach the coprocessor and the application from outside. |
 | 2 | `loader_try_open_gate` | RAM only; camera memory as the kit's apply does | Then `loader_status`: five steps DONE. Unplug, set MOVIE, record: 3840x2560. A battery change undoes all of it. **Ran on a camera 2026-11-27: 3840x2560, 34 s, 816 frames, 4:2:2 10-bit, clean decode.** |
 | 2 (5.7K) | `loader_try_57k` | RAM only; the same, with the plan `og57` | `loader_status`: `L13 K5 K16 X22 S16` each DONE. Unplug, set MOVIE, record: **5760x3840** at 300 Mbps. Needs a V90 card or CFexpress Type A. A battery change undoes it. **Ran on a camera 2026-11-27: 5760x3840, 20 s, 480 frames, 300.2 Mbps, clean decode.** |
-| 3 | `loader_install_open_gate` | **FLASH — read the warning above** | Battery out 10 s. Switch on on STILL, wait 20 s, `loader_status`: the log shows `fx2boot[1]` and five steps DONE. |
-| 4 | (switch off and on, battery in) | | `loader_status`: `fx2boot[2]`, four steps DONE and `X19: NOTHING TO DO`. |
+| 3 | `loader_install_open_gate` / `loader_install_57k` | **FLASH — read the warning above** | Switch off and on (battery in, SD card in, dial on STILL), wait 20 s, `loader_status`: the log shows `fx2boot[1]` and five steps DONE (or four DONE and `X19`/`X22: NOTHING TO DO` if step 2 was still in RAM). A cold boot right after a battery pull applies nothing with this build; the first power-switch cycle applies it. |
+| 4 | (switch off and on again, battery in) | | `loader_status`: `fx2boot[2]`, four steps DONE and `X19` (or `X22`): `NOTHING TO DO`. |
 | 5 | `loader_uninstall` | **FLASH** (removes) | `loader_status`: nothing installed. Run this before a firmware update. |
+
+PAL cameras (25p): use the `_pal` launchers (`loader_try_open_gate_pal`, `loader_try_57k_pal`, `loader_install_open_gate_pal`, `loader_install_57k_pal`).
 
 If step 1 does not give those two lines, stop there and send the session folders: nothing was written.
 
