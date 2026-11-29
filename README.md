@@ -121,15 +121,27 @@ If macOS refuses to open a .command file ("unidentified developer" or "could not
 
 1. Install the APK (allow installing from unknown sources). It installs beside the A7 IV, A7S III and FX3 apps; they do not share anything on the phone.
 2. Set the camera as for the PC (below), and also **USB Power Supply: Off**, or it charges from the phone.
-3. **1. Read-only check** first: the apply starts only after a check on this phone said READY. Then **2. Apply to camera**. The "Screen step" box chooses between the five-step apply (ticked) and the four open-gate steps only.
+3. **Apply to camera** (app 0.8: the read-only check runs first in the same USB connection, and nothing is written unless it says READY; **Read-only check** alone is still there). "Movie check after apply" adds the closing read-only dump on MOVIE, "Replug between steps" is the old one-connection-per-step way. The "Screen step" box chooses between the five-step apply (ticked) and the four open-gate steps only.
 4. When Android asks to open *FX2 Open Gate* for the camera, tick **Always** and press OK. It comes up twice: once in Mass Storage, once in service mode.
 5. When the log says **unplug and plug in again**, do that with the phone cable. Never switch the camera off.
 6. **Stop waiting** ends a wait for the camera. It never interrupts a step that is talking to the camera.
 7. Afterwards, **Export logs** writes a zip to `Download/FX2-OpenGate/` on the phone: send that zip back.
 
-**Test 1: band**, **Test 2: squeeze**, **Test 3: + output size** and **Test 4: + encoder** run the diagnostic tests; like the apply, they start only after a check on this phone said READY. App 0.4 adds **Squeezed open gate (works)**, **Test 5: real rows**, **Test 6**, **3840x2560** and **Test 7: fallback** (the fourth kit). App 0.5 adds **3840x2560 PAL (25p)**, **Squeezed PAL (25p)** and **Put back 3840x2560** (the fifth kit). If the newest check cannot tell NTSC from PAL, the app asks. App 0.6: the closing dump asks you to confirm that the switch is on MOVIE. App 0.7 adds **5.7K (NTSC)**, **5.7K PAL (25p)**, **Put back 5.7K**, **3840x2560 + S-I** and **5.7K + S-I** (issue #7; not yet run on an FX2).
+**Test 1: band**, **Test 2: squeeze**, **Test 3: + output size** and **Test 4: + encoder** run the diagnostic tests; like the apply, they write nothing unless the read-only check says READY (since app 0.8 that check runs first in the same connection). App 0.4 adds **Squeezed open gate (works)**, **Test 5: real rows**, **Test 6**, **3840x2560** and **Test 7: fallback** (the fourth kit). App 0.5 adds **3840x2560 PAL (25p)**, **Squeezed PAL (25p)** and **Put back 3840x2560** (the fifth kit). If the newest check cannot tell NTSC from PAL, the app asks. App 0.6: the closing dump asks you to confirm that the switch is on MOVIE. App 0.7 adds **5.7K (NTSC)**, **5.7K PAL (25p)**, **Put back 5.7K**, **3840x2560 + S-I** and **5.7K + S-I** (issue #7; not yet run on an FX2).
 
 **Self-test** and **Dry run** need no camera and send nothing.
+
+### One step: everything in one USB connection
+
+Since 2026-11-29 every step goes to the camera in **one** USB connection: no unplugging and replugging between steps, and much faster. The apply starts that connection with the read-only check: nothing is written unless it says READY, so `check_readonly` beforehand is no longer needed (it still works on its own). The steps and their checks are the same as before; the session stops at the first step that does not complete. Before anything is sent, the whole plan runs once on the simulated camera.
+
+On an FX2 the same way of sending has worked before: `fx2_batch.py` (a contributor's one-connection script, unchanged, which the `open_gate_fast` / `arm_open_gate` launchers run) sent the check and five steps in 6.9 s. The launchers now send their steps the way it does, with the same check and rules (on the simulated camera the two send the same packets, byte for byte); this build has not run on an FX2 yet. If your camera stops at step 2 with "no result was read", pull the battery for 10 seconds and apply again the old way: `--replug` on the command line, or the "Replug between steps" box in the app and the desktop window. Where the steps below say to unplug and replug between steps, that is now only with `--replug`.
+
+**Movie check after apply** (`--movie-check`, OFF by default on this camera): after the apply, one more session that only reads, taken in movie mode after an unplug and replug. It records the sensor's state and the panel type. For the diagnostic tests add it (or run `dump_info` on MOVIE yourself afterwards, as the script says). `--no-movie-check` leaves it out.
+
+### Desktop window (Windows and macOS)
+
+A window with this kit's write launchers and their options as buttons and boxes: `windows/open_gate_window.cmd` or `macos/open_gate_window.command`, after the setup script. It runs the same script as the launchers, and shows the command line it runs. The firmware version and YES questions come up as dialogs. On a Mac it asks for your password for the apply, as the .command launchers do. **Self-test** and **Dry run** send nothing. See `desktop/README.md`, which also explains how to build a packaged app. There is no Linux window: `linux/` here is the Raspberry Pi dongle.
 
 ## The read-only steps
 
@@ -156,8 +168,8 @@ The first test showed that the whole kit applies but the FX2 cannot run the resu
 1. Set File Format XAVC S 4K (or XAVC HS 4K) at 24p, APS-C/Super 35 off, S&Q off, Proxy off, De-Squeeze Display off.
 2. Set the switch to STILL, pull the battery for 10 seconds, put it back and switch on. Do not go to MOVIE yet.
 3. Connect USB (Mass Storage) and run `windows/check_readonly.cmd`: VERDICT READY.
-4. Run the test's launcher. It asks for the firmware version and a typed YES, and runs two steps with a replug between them.
-5. When it asks: **unplug, set MOVIE, watch the rear screen for ten seconds.**
+4. Run the test's launcher. It asks for the firmware version and a typed YES, and sends the read-only check and its steps in one USB connection. For the read-only dump on MOVIE add `--movie-check` (or tick "Movie check after apply"); without it the script ends by telling you to run `dump_info` on MOVIE.
+5. When it asks (or when it ends): **unplug, set MOVIE, watch the rear screen for ten seconds.**
    - **If there is a steady picture:** press REC, record about five seconds, stop.
    - **If the camera restarts by itself:** do not pull the battery; wait until it is on again and leave the switch on MOVIE.
 6. **Plug in again** (choose Mass Storage if asked). The script runs the read-only dump by itself.
@@ -179,7 +191,7 @@ Run these in order, each from a cold boot. Stop at the first one that restarts t
 
 **Settings for these tests:** File Format XAVC HS 4K (or XAVC S 4K) at 23.98p, **SteadyShot Off** for a first run, APS-C/Super 35 off, S&Q off, Proxy off, De-Squeeze Display off. With `open_gate_3840x2560_test` applied, SteadyShot Active, Dynamic Active and Proxy Recording have worked too (issue #5).
 
-Run each as in "How to run each test" above (cold boot on STILL, `check_readonly`, the launcher, MOVIE when it asks, replug). The 3840 × 2560 test has five steps with a replug between them.
+Run each as in "How to run each test" above (cold boot on STILL, `check_readonly`, the launcher, MOVIE when it asks, replug). The 3840 × 2560 test has five steps, sent in one USB connection after the read-only check.
 
 **Please send** the zipped `windows/camera_private` folder and, for each test, what the screen did. For a clip: its size as MediaInfo shows it, and whether a recording stopped by itself. In-camera playback of 3840 × 2560 clips works on an FX2; if a clip ever says "Unable to display", do not try again.
 
@@ -232,7 +244,7 @@ The menu's **NTSC/PAL Selector** decides the frame rates: NTSC gives 23.98p, PAL
 1. NTSC/PAL Selector: PAL. File Format **XAVC S 4K, 25p** (on a PAL FX2, XAVC HS 4K is 50p only). APS-C/Super 35 off, S&Q off, De-Squeeze Display off. SteadyShot Off for a first run; Active works too.
 2. Switch to STILL, pull the battery for 10 seconds, put it back and switch on.
 3. Connect USB and run `check_readonly`: VERDICT READY, and "camera set to: PAL".
-4. Run `open_gate_3840x2560_pal`. It works like the NTSC test: five steps with a replug between them, then one read-only dump on MOVIE (it asks you to confirm the switch is on MOVIE first).
+4. Run `open_gate_3840x2560_pal`. It works like the NTSC test: the read-only check and five steps in one USB connection, then, with `--movie-check`, one read-only dump on MOVIE (it asks you to confirm the switch is on MOVIE first).
 5. Record at 25p. MediaInfo shows 3840 × 2560 and 25 fps.
 
 If the 3840 × 2560 state misbehaves on your camera, `open_gate_squeezed_pal` (from a cold boot) leaves out the output-size and encoder steps and records the squeezed 3840 × 2160 file. Reports of long recordings (heat) are welcome.
@@ -284,9 +296,9 @@ It changes only the preview, not the recorded file. The firmware also has 1.65x 
 1. In the menu, set File Format XAVC S 4K (or XAVC HS 4K) and 24p. APS-C/Super 35 off, S&Q off. De-Squeeze Display Off for now. Set Proxy Recording to Off.
 2. Set the switch to STILL. Then pull the battery for 10 seconds and switch on, so that nothing of an earlier run is left. Do not go to MOVIE yet.
 3. Connect USB and run `windows/check_readonly.cmd`. It must say VERDICT READY.
-4. Run `windows/open_gate_apply.cmd`. It starts only if your newest saved check or dump says READY. It asks for the firmware version and for a typed YES.
-5. It runs five steps. Between steps it asks you to **unplug and replug the USB cable. Do not switch the camera off and do not pull the battery** until the script says it is finished.
-6. After the five steps the script asks for one more session, which only reads. **Unplug USB, set MOVIE, look at the screen, and plug in again.** The script then runs the read-only dump by itself and prints the rear panel's type.
+4. Run `windows/open_gate_apply.cmd`. It asks for the firmware version and for a typed YES, then runs the read-only check first, in the same USB connection, and writes nothing unless it says READY.
+5. It runs the five steps in that one connection (with `--replug`, the old way, it asks you to unplug and replug between steps). **Do not switch the camera off and do not pull the battery** until the script says it is finished.
+6. With `--movie-check`, after the five steps the script asks for one more session, which only reads. **Unplug USB, set MOVIE, look at the screen, and plug in again.** The script then runs the read-only dump by itself and prints the rear panel's type.
 7. When it says so, unplug. The rear screen should show the whole picture at 3:2.
 8. Record 20 to 30 seconds and stop. Check the clip on a computer. Then try De-Squeeze Display at 1.3x and 2.0x.
 9. To return to stock: battery out for 10 seconds, or `open_gate_putback.cmd`.
@@ -331,6 +343,7 @@ Every stop prints a reason and "Nothing was sent" or what was sent. Please send 
   - the builders and emulations of the designs (`tools/modding/fx2`).
 - `macos/`: `setup.command` and one `.command` launcher per Windows launcher; they run `windows/tools`.
 - `android/FX2-OpenGate.apk`: the phone app, carrying `windows/tools` as published here.
+- `desktop/`: the desktop window (`open_gate_window.py`; `kit_options.json` lists this kit's launchers and options; `desktop/README.md`); `windows/open_gate_window.cmd` and `macos/open_gate_window.command` start it.
 - `PORT_NOTES.md`: how the A7 IV kit maps onto the FX2, what was checked and how, and what is not known.
 
 Built on [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) (vendored under `windows/tools/third_party`, MIT licence).

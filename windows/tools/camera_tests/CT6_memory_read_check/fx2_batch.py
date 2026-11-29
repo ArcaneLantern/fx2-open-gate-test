@@ -44,6 +44,7 @@ PLANS = {
     # A16 alone ran on this FX2 2026-11-27 on top of S16 and showed the 2.25:1 preview.
     "og2560a": ("check", "L13", "H5", "L16", "L19", "S16", "A16"),
     "og57a": ("check", "L13", "K5", "K16", "K19", "S16", "A16"),
+    # Pull request 18 of the public repo (merged 2026-11-29, folded into the map the same day):
     # Open gate beyond 5.7K (og_beyond57k/README.md). PAL only (mode 0x880, XAVC S 4K 25p): each ran on a PAL FX2 1.01, 2026-11-28.
     # From 6144x4096 up record 4:2:0 8-bit (100M). End with a battery pull: do not change the file format or frame rate while applied.
     "og5760x4224": ("check", "L13", "V5", "V16", "V19", "S16"),
@@ -51,6 +52,7 @@ PLANS = {
     "og6144x4096": ("check", "L13", "Z5", "Z16", "Z19", "S16"),   # 3:2, square pixels; output units 30.8 -> 32.5 MB
     "og6528x4224": ("check", "L13", "T5", "T16", "T19", "S16"),   # output units 34.7 MB
     "og6528x4288": ("check", "L13", "D5", "D16", "D19", "S16"),   # 28 MP, the largest that ran; output units 35.3 MB
+    # Pull request 19 of the public repo (merged 2026-11-29, folded into the map the same day):
     # HEVC at 25p on PAL (hevc25p.md): XAVC S 4K 25p 4:2:2 10-bit records HEVC (VideoParamComb 2 -> 7) on its native sensor drive.
     # Set XAVC S 4K 25p 140M 4:2:2 10-bit before recording; do not use S 4K 24p 200M/280M while applied. Battery pull or the restore.
     "s4khevc": ("check", "rdD", "s25D"),                                  # 4K 25p HEVC 4:2:2 10-bit (ran 2026-11-28)

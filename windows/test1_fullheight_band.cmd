@@ -1,5 +1,5 @@
 @echo off
-rem FX2 (firmware 1.01): DIAGNOSTIC TEST 1 (second kit): the raw write buffer and the full-height sensor read-out with the stock 16:9 picture (the A7 IV's fhband_v1), then one read-only dump on MOVIE. Start from a cold boot on STILL.
+rem FX2 (firmware 1.01): DIAGNOSTIC TEST 1 (second kit): the raw write buffer and the full-height sensor read-out with the stock 16:9 picture (the A7 IV's fhband_v1). With --movie-check, one read-only dump on MOVIE afterwards. Start from a cold boot on STILL.
 rem WRITES into the camera's memory (not firmware, not settings). A cold boot (battery out for 10 seconds) returns it to stock. The power switch alone does NOT: it keeps the encoder step (a mixed state not to record in).
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (

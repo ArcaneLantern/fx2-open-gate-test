@@ -1,5 +1,5 @@
 @echo off
-rem FX2 (firmware 1.01): DIAGNOSTIC TEST 3 (third kit): test 2 plus the output size (3840x2560), then one read-only dump on MOVIE. Start from a cold boot on STILL.
+rem FX2 (firmware 1.01): DIAGNOSTIC TEST 3 (third kit): test 2 plus the output size (3840x2560). With --movie-check, one read-only dump on MOVIE afterwards. Start from a cold boot on STILL.
 rem WRITES into the camera's memory (not firmware, not settings). A cold boot (battery out for 10 seconds) returns it to stock. The power switch alone does NOT: it keeps the encoder step (a mixed state not to record in).
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
