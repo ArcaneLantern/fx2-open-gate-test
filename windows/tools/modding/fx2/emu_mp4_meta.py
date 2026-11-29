@@ -56,6 +56,10 @@ OTHER["a1_400"] = {"name": "A1 4.00", "design": "ogfile2560_hs_s_a1_v2", "dst": 
 FUNCS["a7s3_501"] = {"config": 0x222B18 + 0x1134, "stsd": 0x2240CC + 0x1134, "prof": 0x225DB8 + 0x1134, "span": 0x2EB000}
 # ZV-E1 2.02 (2026-11-28, the 4224x2816 state): the A7 IV's writer moved by -0x1ae04 (build/mp4_meta_sites.py SHIFTED); first segment 0x2c7ee4 bytes.
 FUNCS["zve1_202"] = {"config": 0x222B18 - 0x1AE04, "stsd": 0x2240CC - 0x1AE04, "prof": 0x225DB8 - 0x1AE04, "span": 0x2c8000}
+# A7R V 4.00 (ILCE-7RM5, 2026-11-29, modding/A7R5_PORT_ENCODER.md): the A7 IV's writer moved by -0x15c (build/mp4_meta_sites.py SHIFTED); first
+# segment 0x2e82a4 bytes. main_other() checks the 3840x2560 heights against the A7 IV's stock writer.
+FUNCS["a7r5_400"] = {"config": 0x222B18 - 0x15C, "stsd": 0x2240CC - 0x15C, "prof": 0x225DB8 - 0x15C, "span": 0x2E9000}
+OTHER["a7r5_400"] = {"name": "A7R V 4.00", "design": "ogfile2560_hs_s_a7r5_v2", "dst": "evidence/a7r5/encoder/mp4_meta_emu_a7r5.json"}
 OBJ, REQ, OUT, STACK, RET = 0x10000000, 0x10001000, 0x10002000, 0x10100000, 0x10200000
 
 

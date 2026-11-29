@@ -1,4 +1,7 @@
 @echo off
+set "VERSION=1.0"
+title FX2 window - kit %VERSION%
+echo ==== FX2 window, kit %VERSION% ====
 rem The desktop window of this kit: the launchers' applies with buttons and boxes (desktop\README.md). Run setup.cmd first.
 cd /d "%~dp0"
 if not exist ".venv\Scripts\pythonw.exe" (

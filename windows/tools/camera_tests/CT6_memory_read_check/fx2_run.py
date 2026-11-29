@@ -162,9 +162,15 @@ WRITE_STEPS = {
     "D17": ("libJit_fx2_D17.so", "03cd0ad02aa8d77993b6252597b5174c41dbd7c0b6a4269ecaf43ace202a3000", "put back the output side og6528gcp_fx2_v1"),
     "D19": ("libJit_fx2_D19.so", "6bffbe076b5f021b772b5dc0f3138492d3a15b9b90cd283c547be92c657425fe", "apply the encoder side ogfile6528g_fx2_v1 (raster 6528x4288, first-core rows 2144, MP4 size 6528x4288)"),
     "D20": ("libJit_fx2_D20.so", "e2d6edd34a9c02aceb65762c04f856ff7099b3af084d261a50fd0ed5d42fe03b", "put back the encoder side ogfile6528g_fx2_v1"),
+    # Kit 1.0 (2026-11-29): the A7 IV's De-Squeeze Display menu (dsqmenu_v7) ported to the FX2 1.01 as dsqmenu_fx2_v1 (modding/FX2_PORT_DSQMENU.md,
+    # F1259): appFw.so's menu tables in main-processor memory (through /proc/self/mem) and a code block that sets the preview lines S16 sets up.
+    # The A7 IV helper's levels 36-38 (readcheck.c unchanged, -DPB_H=helper_pp/expected_pb_dsqmenu_fx2_v1.h, helper_pp/build_pp.sh); U36 is the
+    # read-only check of the same sites (map only). After S16, its put back before S17 (fx2_apply.py --dsq-menu). Emulated; NOT RUN on an FX2.
+    "U37": ("libJit_fx2_U37.so", "e8737c57dc2afc403cdcaf638615011227081d36b2799ffbd896f46ee24058f6", "apply the De-Squeeze Display menu dsqmenu_fx2_v1 (3:2, 2:1, 2.25:1, 2.39:1, 2.55:1, 1.33V, 1.5V, 1.6V, 1.7V in movie and stills, a custom key)"),
+    "U38": ("libJit_fx2_U38.so", "38c82cf261bd55cf7ba2f5da2f0e707f1de758fd5cd768b54c4c0d927ae9affb", "put back the De-Squeeze Display menu dsqmenu_fx2_v1"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "Y": 2700}[k[0]] + int(k[1:])
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700}[k[0]] + int(k[1:])
                for k in WRITE_STEPS})
 # Pull request 19 of the public repo (a contributor's, merged 2026-11-29; folded into the map the same day, libraries byte for byte):
 # Steps that change one instruction of appFw.so's in-memory code (helper_fx2/rdhevc.c, s25hevc.c): XAVC S 4K 4:2:2 10-bit records

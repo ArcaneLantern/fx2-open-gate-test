@@ -11,6 +11,8 @@
   python fx2_apply.py og2560si | og57si | putback-2560si | putback-57si (the same with XAVC S-I 4K as well)
   add --pal or --ntsc to any of these but screen / screen-putback / test1 (fifth kit, 2026-11-27): which sensor-side steps to use. Without
   either, the newest saved check says it (fx2read_v5 reads it from the camera's records), or the script asks.
+  add --dsq-menu to a form with the screen step (apply, screen, squeeze, og2560, og57, og2560si, og57si) for the De-Squeeze Display menu
+  (below), or to a put back with the screen step's put back, to put the menu back first (2026-11-29)
   every form also takes --selftest, --replug, --movie-check (below)
 
 ONE USB CONNECTION (since 2026-11-29). Every step of a form goes to the camera in ONE service session, as fx2_batch.py (a contributor's,
@@ -79,6 +81,17 @@ checked against the FX2's own code in emulation. On FX2s set to NTSC the squeeze
 There is no preview-key routine in this kit: the FX2's own De-Squeeze Display (Off, 1.3x, 2.0x on 1.01) is kept, and S16 sets its ratios
 for the 3:2 picture.
 
+  --dsq-menu (2026-11-29): THE DE-SQUEEZE DISPLAY MENU, the A7 IV kit's (dsqmenu_v7) ported to the FX2 as dsqmenu_fx2_v1, one more step at
+           the end (U37, after S16): MENU > Display Option > De-Squeeze Display offers 3:2, 2:1, 2.25:1, 2.39:1, 2.55:1 and, for an
+           anamorphic lens turned 90 degrees, 1.33V / 1.5V / 1.6V / 1.7V, in movie AND on stills (one setting for both previews), and it
+           can go on a custom key (movie or stills). It takes the place of Sony's three choices (Off, 1.3x, 2.0x); if Sony's setting is on
+           when a choice is made, the block sets it to Off through Sony's own commit (the Off row's, as the menu would), because while it is
+           on the coprocessor draws Sony's de-squeeze instead of these lines. That one setting stays Off after a cold boot; nothing else of
+           the camera's settings is touched. The rear screen only: the file does not change. Main-processor memory (appFw.so's menu tables, through /proc/self/mem) plus
+           a small code block that sets the preview lines S16 set up; so it needs S16 (not with --no-screen). With a put back form,
+           --dsq-menu puts the menu back first (U38); set the menu to 3:2 before that, as the screen step's put back needs the 3:2 lines.
+           Built and emulated on the FX2's own code; NOT YET RUN ON AN FX2 (the A7 IV's build with seven choices works on an A7 IV).
+
 The closing session (apply, screen and the tests, with --movie-check): one read-only dump taken with the switch on MOVIE, so that the
 results show the sensor in its full-height mode and the rear panel's type. Nothing is written in that session. Without it the script
 ends by saying what to set (and, after a test, to run dump_info on MOVIE).
@@ -88,7 +101,8 @@ Rules it keeps:
   with --replug the newest saved check.
 - It stops at the first step that does not end in DONE or NOTHING TO DO, and says what state that leaves.
 - Each step is one pinned library; the runner (fx2_run.py) refuses any other bytes.
-Nothing is written to a firmware file or to the camera's settings. What is written lives in the running camera's memory. A cold
+Nothing is written to a firmware file or to the camera's settings (with --dsq-menu, one exception: Sony's own De-Squeeze Display setting,
+set to Off by Sony's own code as described above). What is written lives in the running camera's memory. A cold
 boot (battery out for 10 seconds) removes it. The power switch alone does NOT (GitHub issue 5): on the FX2 it restarts the image
 processor, so the coprocessor steps (L13, L5/H5, L16, S16) are stock again, but the main processor keeps the encoder step (L19). That
 mixed state must not be used for recording: take the battery out, or run the putback, then apply again. Keep the FX2 switched on from
@@ -162,6 +176,20 @@ STATUS = {"test5": "Ran on an FX2: a steady picture (GitHub issue 5).",
 TARGET_FORMATS = {"og57": {"NTSC": "XAVC HS 4K or XAVC S 4K", "PAL": "XAVC S 4K"},
                   "og2560si": {"NTSC": "XAVC HS 4K, XAVC S 4K or XAVC S-I 4K", "PAL": "XAVC S 4K or XAVC S-I 4K"},
                   "og57si": {"NTSC": "XAVC HS 4K, XAVC S 4K or XAVC S-I 4K", "PAL": "XAVC S 4K or XAVC S-I 4K"}}
+# 2026-11-29 (the owner: "port our new a7iv desqueeze menu with all its options to the FX2"): the A7 IV's De-Squeeze Display menu (dsqmenu_v7:
+# nine choices, movie and stills, a custom key) ported to the FX2 1.01 as dsqmenu_fx2_v1 (modding/FX2_PORT_DSQMENU.md). U37 applies it, U38
+# puts it back. It drives the preview lines S16 sets up, so with --dsq-menu it goes last, after S16; its put back goes before S17.
+DSQ_MENU, DSQ_MENU_PUTBACK = "U37", "U38"
+MENU_LINES = (
+    "  The De-Squeeze menu: MENU > Display Option > De-Squeeze Display (movie or stills) now offers 3:2 (the whole picture), 2:1,",
+    "  2.25:1, 2.39:1, 2.55:1 (1.7x), and 1.33V / 1.5V / 1.6V / 1.7V for an anamorphic lens turned 90 degrees (bars left and right).",
+    "  One setting for both: a choice sets the movie and the stills preview. Sony's own choices (Off, 1.3x, 2.0x) are replaced while it is",
+    "  applied. If Sony's De-Squeeze Display was on (best: set it Off before the apply), the screen follows it until your first choice,",
+    "  which sets it to Off through Sony's own code (as choosing Off in Sony's menu would): that one setting stays Off after a cold boot.",
+    "  To put it on a key: Custom Key (movie or stills), page Display Option.",
+    "  A custom key stays assigned after a cold boot but then does nothing. The file does not change: the rear screen only.",
+    "  Before a put back without a cold boot: choose 3:2 in the menu, then run the put back with --dsq-menu.",
+    "  Please report: what each choice shows in movie and on stills, the custom key, and whether the focus frames sit on the subject.")
 
 
 def last_family():
@@ -470,10 +498,22 @@ def one_session_apply(what, plan, applying, family):
             % (written, "applied" if applying else "put back"))
         if k == "L13" and "nothing is written" in " ".join(f.get("problem_lines", []) + [str(f.get("outcome_line"))]):
             say("L13 refuses while the movie memory is still laid out the stock way: cold boot with the switch on STILL, then apply again.")
+        menu_hint(k)
         if n > 1:                                    # (with the check first, the first write is the session's second library)
             say("If the camera does not take a second library in one session: cold boot it and run this again with --replug.")
     say("Please send the newest folders in camera_private.")
     raise SystemExit(1)
+
+
+def menu_hint(k):
+    """What to say when the screen step's put back or the menu step stops (--dsq-menu, 2026-11-29)."""
+    if k == "S17":
+        say("If the De-Squeeze menu (--dsq-menu) was applied in this power-on: choose 3:2 in it, then run this put back again with --dsq-menu")
+        say("  (the menu's put back U38 goes first). Or cold boot: battery out for 10 seconds.")
+    elif k == DSQ_MENU:
+        say("The steps before the menu step are applied and work without it (Sony's De-Squeeze Display stays as S16 set it).")
+    elif k == DSQ_MENU_PUTBACK:
+        say("Nothing after the menu's put back was run. To be sure of the camera's state: cold boot it (battery out for 10 seconds).")
 
 
 def main():
@@ -487,6 +527,9 @@ def main():
     ap.add_argument("--no-meta", action="store_true", help="with apply, og2560, og57 and the S-I forms: the encoder step without the MP4 header size (N19 / M19); the headers keep saying 3840x2160")
     ap.add_argument("--ntsc", action="store_true", help="the camera is set to NTSC (23.98p): the sensor-side steps L5 / H5")
     ap.add_argument("--pal", action="store_true", help="the camera is set to PAL (25p): the sensor-side steps Q5 / P5 / J5 (mode 0x880)")
+    ap.add_argument("--dsq-menu", action="store_true", help="one more step after the screen step S16: the De-Squeeze Display menu (MENU > Display Option, movie "
+                                                            "and stills) with 3:2, 2:1, 2.25:1, 2.39:1, 2.55:1, 1.33V, 1.5V, 1.6V, 1.7V and a custom "
+                                                            "key (dsqmenu_fx2_v1, U37); with a put back form: the menu's put back first (U38)")
     ap.add_argument("--selftest", action="store_true", help="each step's self-test on the simulated camera, then the whole plan as one simulated session; nothing is sent")
     ap.add_argument("--replug", action="store_true", help="the old way: each step in its own USB session, with an unplug and replug of the cable in between "
                                                           "(and the newest SAVED check must say READY). Without it every step goes in ONE USB session, "
@@ -524,6 +567,15 @@ def main():
     with_screen = not a.no_screen
     if a.what in ("apply", "putback") and with_screen:
         steps = steps + STEPS["screen"] if a.what == "apply" else STEPS["screen-putback"] + steps
+    if a.dsq_menu:                                   # the De-Squeeze Display menu: after S16, or its put back before S17
+        if "S16" in steps:
+            steps = steps + (DSQ_MENU,)
+        elif "S17" in steps:
+            steps = (DSQ_MENU_PUTBACK,) + steps
+        else:
+            raise SystemExit("--dsq-menu goes with a form that has the screen step S16 (apply, screen, squeeze, og2560, og57, og2560si, og57si) or "
+                             "its put back S17 (putback, screen-putback, putback-2560, putback-57 and the S-I put backs), not with --no-screen: the "
+                             "menu drives the preview lines S16 sets up. Nothing was sent.")
     applying = a.what in ("apply", "screen") + TESTS
     closing = a.what in ("apply", "screen") + TESTS
     for k in steps:                                  # every library must be the pinned one before anything starts
@@ -580,6 +632,9 @@ def main():
         say("  Each step writes nothing unless its bytes are exactly the FX2 1.01 stock bytes.")
     else:
         say("It has to follow an apply of this kit.")
+    if DSQ_MENU in steps:
+        say("The last step (U37, --dsq-menu) adds the De-Squeeze Display menu: built and emulated on the FX2's own code, NOT YET RUN ON AN FX2.")
+        say("  It writes nothing unless every site it changes is exactly as in the FX2 1.01 file. If it stops, the steps before it stay applied.")
     say("A cold boot (battery out for 10 seconds) returns the camera to stock. The power switch alone does NOT: it puts back the image processor's")
     say("steps but keeps the encoder step, a mixed state not to record in. So KEEP THE CAMERA SWITCHED ON from now until the script says it is finished.")
     if a.what == "apply" or a.what in TESTS:
@@ -615,6 +670,7 @@ def main():
             say("Steps before it are %s. To be sure of the camera's state: cold boot it (battery out for 10 seconds)." % ("applied" if applying else "put back"))
             if k == "L13" and f and "nothing is written" in " ".join(f.get("problem_lines", []) + [str(f.get("outcome_line"))]):
                 say("L13 refuses while the movie memory is still laid out the stock way: cold boot with the switch on STILL, then apply again.")
+            menu_hint(k)
             say("Please send the newest folders in camera_private.")
             raise SystemExit(1)
     say()
@@ -630,10 +686,17 @@ def main():
     if "S16" in steps:
         say("The screen step: on MOVIE the 3:2 rear screen should now be filled with the whole picture at its true shape. A circle should look round.")
         say("  The viewfinder (a 4:3 panel) keeps showing the picture squeezed, as on the A7 IV.")
-        say("  De-Squeeze Display (in the menu's Display Option) now de-squeezes the 3:2 picture: 1.3x shows 1.95:1, 2.0x 3:1 (the whole frame;")
-        say("  the stock centre crop is off). The file does not change. While it is applied every 16:9 picture is shown stretched to 3:2")
-        say("  (other movie formats look wrong on the rear screen). Please report: the screen with De-Squeeze Display Off, 1.3x and 2.0x,")
-        say("  and whether the focus and tracking frames sit on the subject.")
+        if DSQ_MENU in steps:
+            for line in MENU_LINES:
+                say(line)
+            say("  While it is applied every 16:9 picture is shown stretched to 3:2 (other movie formats look wrong on the rear screen).")
+        else:
+            say("  De-Squeeze Display (in the menu's Display Option) now de-squeezes the 3:2 picture: 1.3x shows 1.95:1, 2.0x 3:1 (the whole frame;")
+            say("  the stock centre crop is off). The file does not change. While it is applied every 16:9 picture is shown stretched to 3:2")
+            say("  (other movie formats look wrong on the rear screen). Please report: the screen with De-Squeeze Display Off, 1.3x and 2.0x,")
+            say("  and whether the focus and tracking frames sit on the subject.")
+    if DSQ_MENU_PUTBACK in steps:
+        say("The De-Squeeze menu is put back: Sony's De-Squeeze Display item (Off, 1.3x, 2.0x) is back. A custom key set to it does nothing now.")
     if a.what in TESTS:
         if not movie:
             say(">>> Unplug USB, set %s, then run dump_info on MOVIE (after a restart too)." % MOVIE)

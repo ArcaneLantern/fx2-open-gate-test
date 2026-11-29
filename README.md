@@ -1,5 +1,7 @@
 # FX2 open gate: test kit (firmware 1.01)
 
+<p><b>New (2026-11-29, kit 1.0): the De-Squeeze Display menu, ported from the A7 IV. Not yet run on an FX2.</b> MENU &gt; Display Option &gt; De-Squeeze Display then offers 3:2, 2:1, 2.25:1, 2.39:1, 2.55:1 and, for an anamorphic lens turned 90°, 1.33V / 1.5V / 1.6V / 1.7V. It works in movie and on stills, and can go on a custom key. Use <code>open_gate_3840x2560_dsq_menu</code>, or add <code>--dsq-menu</code> to any state with the screen step (a box in the desktop window, an option in the app). See "The De-Squeeze Display menu". Every launcher now shows the kit's version when it starts.</p>
+
 <p><b>New (2026-11-27, issue #7): a 5760 × 3840 (5.7K) test and XAVC S-I 4K, on NTSC and PAL. Not yet run on an FX2</b>: please try <code>open_gate_5760x3840_test</code> (PAL: <code>open_gate_5760x3840_pal</code>), see "5.7K and XAVC S-I".</p>
 
 <p><b>The true 3840 × 2560 open gate works on the FX2, on NTSC and on PAL (issue #5, 2026-11-26/27).</b> <code>open_gate_3840x2560_test</code> records 3840 × 2560 files of the whole 3:2 sensor area in XAVC HS 4K and XAVC S 4K at 23.98p. On a camera set to PAL, <code>open_gate_3840x2560_pal</code> records them in XAVC S 4K at 25p (see "PAL"). Two warnings from issue #5: <b>test 6 is a diagnostic step only, do not record in it</b> (the camera froze), and <b>the power switch does not undo the patch</b> (it leaves half of it applied: use the battery or the putback). This kit ports the open gate that works on the A7 IV to the Sony FX2 (ILME-FX2) firmware 1.01. The patch only writes to the camera's memory.</p>
@@ -82,11 +84,13 @@
 | `open_gate_3840x2560_si_test.cmd` | The 3840 × 2560 open gate **plus XAVC S-I 4K** (one more encoder step). The S-I step is not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_5760x3840_si_test.cmd` | The 5.7K test **plus XAVC S-I 4K**. Not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_putback_3840x2560_si.cmd`, `open_gate_putback_5760x3840_si.cmd` | Put the S-I states back without a battery pull | Yes: memory only |
+| `open_gate_3840x2560_dsq_menu.cmd` | **The 3840 × 2560 open gate with the De-Squeeze Display menu** (kit 1.0): `open_gate_3840x2560_test` plus one more step, U37. Nine preview choices in movie and on stills, and a custom key. NTSC or PAL as the check reads it. The menu step is not yet run on an FX2 | **Yes: memory only** (and Sony's De-Squeeze Display setting goes to Off, see below) |
+| `open_gate_putback_3840x2560_dsq_menu.cmd` | Puts it back without a battery pull. **Set the menu to 3:2 first** | Yes: memory only |
 | `test7_frontend_hold.cmd` | **Test 7, the fallback** (fourth kit): raw write buffer, sensor step L5, one code word that keeps the first-scaler size (F16), output size, encoder. Only if test 5 gives no picture. Not yet run on an FX2 | **Yes: memory only** |
 | `macos/arm_open_gate.command` (macOS only) | **Arm, then plug in** (a tester's addition, 2026-11-26): asks the Mac password once, waits up to 15 minutes for the FX2, and the moment it connects runs the read-only check and the 3840 × 2560 steps (L13, H5, L16, L19, S16) **in one USB connection** (`fx2_batch.py`). Nothing is written unless that check, in the same connection, says VERDICT READY for an ILME-FX2 1.01. A notification says Done. Ran on an FX2 1.01: check + 5 steps DONE in a 6.9 s session, 3840 × 2560 clips | **Yes: memory only** |
 | `macos/open_gate_fast.command` (macOS only) | The same one-connection run, started by hand with the camera already plugged in | **Yes: memory only** |
 
-Nothing in this kit writes to the camera's firmware or to its settings.
+Nothing in this kit writes to the camera's firmware or to its settings. There is one exception, with the De-Squeeze Display menu: Sony's own De-Squeeze Display setting is set to Off, through Sony's own code (see "The De-Squeeze Display menu").
 
 ## Before you start
 
@@ -107,7 +111,7 @@ The macOS kit is the A7 IV kit's macOS port, carried over unchanged apart from t
 
 1. Python 3.9 or later: the one macOS offers with the Xcode Command Line Tools (run `xcode-select --install` in Terminal) works, or install it from python.org.
 2. Double-click `macos/setup.command`. It sets up Python and the USB library the scripts use. No Homebrew and no driver are needed.
-3. Each Windows launcher has a macOS twin with the same name: `macos/check_readonly.command`, `dump_info.command`, `open_gate_apply.command`, `open_gate_apply_no_screen.command`, `open_gate_apply_no_meta.command`, `open_gate_putback.command`, `screen_putback.command`, `test1_fullheight_band.command`, `test2_squeeze_only.command`, `test3_output_size.command`, `test4_output_size_encoder.command`, `open_gate_squeezed.command`, `test5_real_rows.command`, `test6_real_rows_output_size.command`, `open_gate_3840x2560_test.command`, `open_gate_3840x2560_pal.command`, `open_gate_squeezed_pal.command`, `open_gate_putback_3840x2560.command`, `open_gate_5760x3840_test.command`, `open_gate_5760x3840_pal.command`, `open_gate_putback_5760x3840.command`, `open_gate_3840x2560_si_test.command`, `open_gate_5760x3840_si_test.command`, `open_gate_putback_3840x2560_si.command`, `open_gate_putback_5760x3840_si.command`, `test7_frontend_hold.command`. Everything below that says `.cmd` works the same with the `.command` file. (The first FX2 tester ran the macOS launchers: they work.)
+3. Each Windows launcher has a macOS twin with the same name: `macos/check_readonly.command`, `dump_info.command`, `open_gate_apply.command`, `open_gate_apply_no_screen.command`, `open_gate_apply_no_meta.command`, `open_gate_putback.command`, `screen_putback.command`, `test1_fullheight_band.command`, `test2_squeeze_only.command`, `test3_output_size.command`, `test4_output_size_encoder.command`, `open_gate_squeezed.command`, `test5_real_rows.command`, `test6_real_rows_output_size.command`, `open_gate_3840x2560_test.command`, `open_gate_3840x2560_pal.command`, `open_gate_squeezed_pal.command`, `open_gate_putback_3840x2560.command`, `open_gate_5760x3840_test.command`, `open_gate_5760x3840_pal.command`, `open_gate_putback_5760x3840.command`, `open_gate_3840x2560_si_test.command`, `open_gate_5760x3840_si_test.command`, `open_gate_putback_3840x2560_si.command`, `open_gate_putback_5760x3840_si.command`, `test7_frontend_hold.command`, `open_gate_3840x2560_dsq_menu.command`, `open_gate_putback_3840x2560_dsq_menu.command`. Everything below that says `.cmd` works the same with the `.command` file. (The first FX2 tester ran the macOS launchers: they work.)
 
 **Quit Lightroom, Photos and Image Capture before you run the kit.** They take hold of the camera's card; Lightroom froze a tester's FX2 on "Accessing".
 
@@ -116,6 +120,8 @@ Each live run asks for your Mac password: macOS keeps its own driver on the came
 If macOS refuses to open a .command file ("unidentified developer" or "could not verify"), open System Settings > Privacy & Security, scroll down and click "Open Anyway". Or open Terminal, type `bash` and a space, drag the .command file into the window, and press Return.
 
 ## Android (not run on a phone or camera yet)
+
+**App 1.0 (2026-11-29): the De-Squeeze Display menu.** The new *De-Squeeze Display menu* option adds the menu step to every state and put back with the screen step (not to the tests): see "The De-Squeeze Display menu". The app shows version 1.0, the same number as the launchers. Not yet run on an FX2.
 
 **App 0.9 (2026-11-29): new screen.** It scrolls at any text size, with *Setup* and *Log* tabs; *Self-test*, *Dry run*, *USB devices* and *Export logs* are under *Tools*; a run shows its last line, whether the camera is on USB and then the result in a bar at the bottom, and *Share zip* sends the exported logs from the phone. The buttons run the same steps as before.
 
@@ -225,6 +231,56 @@ What was checked for the FX2 in particular, in emulation against the FX2's own c
 **XAVC S-I 4K** (issue #7 found that S-I stops REC at once with the 3840 × 2560 patch, because the encoder step covers only XAVC HS and XAVC S). `open_gate_3840x2560_si_test` and `open_gate_5760x3840_si_test` add one encoder step for XAVC S-I 4K (AVC intra 4:2:2 10-bit): **I19** at 3840 × 2560, **G19** at 5760 × 3840. On the A7 IV the 5.7K S-I state records at 24p; the 3840 × 2560 one was never run there. With the S-I step applied, XAVC HS and XAVC S still record as before.
 
 **Please send** the zipped `windows/camera_private` folder, MediaInfo's size, frame rate and bit rate for a clip, and what the rear screen showed.
+
+## The De-Squeeze Display menu (kit 1.0, 2026-11-29; not yet run on an FX2)
+
+This is the A7 IV kit's De-Squeeze Display menu, ported to the FX2. Once it is applied, **MENU > Display Option > De-Squeeze Display** offers nine choices in place of Sony's Off / 1.3x / 2.0x:
+
+| Choice | The rear screen shows | For |
+|---|---|---|
+| 3:2 | the whole open-gate picture (what the screen step shows) | spherical lenses |
+| 2:1 | the picture de-squeezed 1.33x | 1.33x anamorphic |
+| 2.25:1 | de-squeezed 1.5x | 1.5x anamorphic |
+| 2.39:1 | de-squeezed 1.6x | 1.6x anamorphic |
+| 2.55:1 | de-squeezed 1.7x | 1.7x anamorphic |
+| 1.33V, 1.5V, 1.6V, 1.7V | the picture stretched in height, with bars left and right | an anamorphic lens turned 90° |
+
+- **Movie and stills share one setting.** A choice sets the movie preview and the stills preview. The item is greyed in playback.
+- **Custom key:** Custom Key (movie or stills), page Display Option. The key opens the selector. A key stays assigned after a battery pull, but then it does nothing until the menu is applied again.
+- **Only the rear-screen preview changes.** The recorded file does not change.
+- **Sony's own De-Squeeze Display:** set it to **Off before the apply**. While it is on, the camera draws its own de-squeeze instead of these choices. If it is still on, the screen follows it until your first choice in the new menu. That choice sets Sony's setting to Off through Sony's own code, as choosing Off in Sony's menu would. That one camera setting stays Off after a battery pull.
+
+**How to apply it**
+
+- Run `open_gate_3840x2560_dsq_menu`: the 3840 × 2560 open gate plus the menu step U37.
+- Or add `--dsq-menu` to any state with the screen step: `open_gate_squeezed`, `open_gate_5760x3840_test`, the S-I tests, their PAL forms or `open_gate_apply`. In the desktop window, tick the "De-Squeeze Display menu" box; in the app, turn on the "De-Squeeze Display menu" option.
+- The diagnostic tests 1–7 and `--no-screen` have no screen step. The script refuses `--dsq-menu` with them and sends nothing.
+- The menu step goes last, after the screen step, in the same USB connection. If it stops, the steps before it stay applied and work without it.
+
+**Putting it back without a battery pull**
+
+1. **Choose 3:2 in the menu.**
+2. Run `open_gate_putback_3840x2560_dsq_menu`, or add `--dsq-menu` to any put back with the screen step.
+
+The menu is put back first (U38), then the screen step and the rest. With any other choice set, the screen step's put back refuses. A battery pull (10 seconds) removes everything, as before.
+
+**What it changes.** Two things, both in the main processor's memory:
+- The camera application's menu tables: the texts, values and settings of nine menu rows; the item's events, key screen and row count; the custom-key list; two maps built at start-up.
+- A small code block. On each choice it sets the image processor's preview lines, which the screen step set up.
+
+Each step writes nothing unless every byte it changes holds the FX2 1.01 value. Checked in emulation on the FX2's own code:
+- the block: 245 cases;
+- the camera's own menu code running the menu: 18 checks;
+- the step's program on a model of the camera application: 89 checks.
+
+The three program files rebuild byte for byte from the published source. Details are in `PORT_NOTES.md` and `windows/tools/modding/fx2/FX2_PORT_DSQMENU.md`.
+
+**Please send back:**
+- the zipped `windows/camera_private`;
+- what each choice shows in movie and on stills (a phone photo with something round in it helps);
+- whether the menu shows the new texts (2.25:1, 2.55:1 and the V choices);
+- whether a custom key works;
+- whether the focus frames sit on the subject.
 
 ## PAL (fifth kit; works on an FX2, 2026-11-26)
 

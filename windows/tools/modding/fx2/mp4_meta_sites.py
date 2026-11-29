@@ -84,6 +84,11 @@ SHIFTED["a7s3_501"] = 0x1134
 # ogfile2560_hs_s_zv_v2 (0x207d8c, 0x207dd8; repo zve1-open-gate-test, pull request 2, which ran on a ZV-E1); all nine size sites hold the A7 IV's
 # instructions there (check(), run by build_og57.py --build zve1_202 --meta). Checked by build/run_og4224_emu_s3.py --build zve1_202.
 SHIFTED["zve1_202"] = -0x1AE04
+# A7R V 4.00 (ILCE-7RM5, 2026-11-29, modding/A7R5_PORT_ENCODER.md): the A7 IV's writer moved by -0x15c (track config 0x2229bc, stsd entry 0x223f70,
+# PROF entry 0x225c5c, tkhd 0x225fac, profile id 0x2255a0, pixel aspect 0x225bd4, level label 0x2225b8): the whole block 0x220000-0x228000 of the
+# A7 IV is there instruction for instruction but two log line numbers of the stsd entry (`mov w2`); all nine size sites found by 32 bytes of the
+# A7 IV's context, unique, the same instructions. Checked by build/emu_mp4_meta.py --build a7r5_400.
+SHIFTED["a7r5_400"] = -0x15C
 
 
 # A6700 2.00 (2026-11-26, modding/A6700_PORT_ENCODER.md): the same writer source in another compile (libmpr.so 3,180,832 bytes). Track config
