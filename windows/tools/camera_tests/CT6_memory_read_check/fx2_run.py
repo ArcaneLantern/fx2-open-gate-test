@@ -116,12 +116,58 @@ WRITE_STEPS = {
     "S17": ("libJit_fx2_S17.so", "34075aa0bf39d67ca5623bc0913599fd3c2ada3916bb2ba99d63bc214339b0d8", "put back the screen words lcd32dsq_fx2_v1"),
     # LOCAL (2026-11-27, not from the kit author): the A7 IV kit's nrsoff_v1 at the FX2's address (helper/expected_words_nrsoff_fx2_v1.h:
     # CamNrOnOff 0x1f43381, guarded by the code that reads it). Same level 16/17 code as S16. Not run on any camera.
-    "Z16": ("libJit_fx2_Z16.so", "5500ad1164c29d1c18e04208c328d9941502dd1a773eca8f0b389f0e622193ea", "LOCAL: spatial noise reduction off nrsoff_fx2_v1 (the camera's own switch CamNrOnOff, byte 0x1f43381, 0 to 1)"),
-    "Z17": ("libJit_fx2_Z17.so", "baf783cce46f43146fdf756a79f5d398ab7cfd73be1667f8855dc244bd34e57e", "LOCAL: put back spatial noise reduction (nrsoff_fx2_v1)"),
+    # Letter Y since 2026-11-29: it was Z16 / Z17, but the public repo's pull request 18 gave Z16 / Z17 to og6144tcp_fx2_v1 (below),
+    # and the public meaning wins. Same libraries, same bytes, only the file names changed.
+    "Y16": ("libJit_fx2_Y16.so", "5500ad1164c29d1c18e04208c328d9941502dd1a773eca8f0b389f0e622193ea", "LOCAL: spatial noise reduction off nrsoff_fx2_v1 (the camera's own switch CamNrOnOff, byte 0x1f43381, 0 to 1)"),
+    "Y17": ("libJit_fx2_Y17.so", "baf783cce46f43146fdf756a79f5d398ab7cfd73be1667f8855dc244bd34e57e", "LOCAL: put back spatial noise reduction (nrsoff_fx2_v1)"),
     # LOCAL (2026-11-27): the menu's De-Squeeze Display 1.3x shows 2.25:1 (a 3:2 frame through a 1.5x anamorphic lens) instead of S16's
     # 1.95:1 (helper/expected_words_dsq15_fx2_v1.h). On top of S16 only (its stock bytes are S16's). Display only. Not run on any camera.
     "A16": ("libJit_fx2_A16.so", "cd6f420299a297aab6c2df3665e3b799946615a4220f42d5a4f04e87d1119886", "LOCAL: De-Squeeze Display 1.3x entry shows 2.25:1 for 1.5x anamorphic lenses (dsq15_fx2_v1, on top of S16)"),
     "A17": ("libJit_fx2_A17.so", "f190f3c211b501d1ea8291439d2092b254c5be7a4be8844450eaafe1e0ac4764", "LOCAL: put back S16's 1.3x shape (1.95:1)"),
+    # Pull request 18 of the public repo (a contributor's, merged 2026-11-29; folded into the map the same day, libraries and headers byte for byte):
+    # Open gate beyond 5.7K on a PAL FX2 (mode 0x880, XAVC S 4K 25p), og_beyond57k/README.md. Each size: sensor records (5/6), the output
+    # words (16/17: output size and, from 6144x4096 up, the three key-0x5f2 output units enlarged), the encoder (19/20). PAL only.
+    # 5760x4224 (ran on a PAL FX2 2026-11-28)
+    "V5": ("libJit_fx2_V5.so", "113f545bd3d37307991852713e4e32fc79765e9ce7a28e7a03a7b6babca78235", "apply the sensor side og4224n880_fx2_v1 (PAL 0x880: 5.7K cells and stored record, first-stage records 5760x4224)"),
+    "V6": ("libJit_fx2_V6.so", "3127f1c06236823eb1e44feb089703d15d1b51f346b877115a5ca29749987304", "put back the sensor side og4224n880_fx2_v1"),
+    "V16": ("libJit_fx2_V16.so", "e585ce955b07f78693c83c5066877c7cbc7220edfc72407eecb623d8c22b7230", "apply the output side og4224cp_fx2_v1 (og57cp_fx2_v3 with the output size 5760x4224: same 30.8 MB unit)"),
+    "V17": ("libJit_fx2_V17.so", "532bba8fc77e336272d19b7a552babcd2c0c3de87d1d5bc0cdae370504683427", "put back the output side og4224cp_fx2_v1"),
+    "V19": ("libJit_fx2_V19.so", "d7ee30470bc96afd2a2f23fa7ce88b2dcf26789488e99f701d3e2bfb57126dd0", "apply the encoder side ogfile4224_fx2_v1 (5.7K encoder with raster heights 4224, first-core rows 2112, MP4 height 4224)"),
+    "V20": ("libJit_fx2_V20.so", "28c4a16884a01e854279d510eabb3d7afb876763dc27cd68f0e69492b51d8375", "put back the encoder side ogfile4224_fx2_v1"),
+    # 6144x3968 (ran on a PAL FX2 2026-11-28)
+    "X5": ("libJit_fx2_X5.so", "94227037a63826752085edca7f1073ac8f9567afed6d0281834b4454ec7f13b4", "apply the sensor side og6144n880_fx2_v1 (PAL 0x880: first-stage records 6144x3968, colpad 10, rowpad 6)"),
+    "X6": ("libJit_fx2_X6.so", "3e7c94b25c5c1132e0502bdfdb2f1234429e41d18ee27b3c2c675b49a640c196", "put back the sensor side og6144n880_fx2_v1"),
+    "X16": ("libJit_fx2_X16.so", "04a2a62125eb2fbff51561c8e5280d0ae575dda514e3874eb54af77cf7f50d4a", "apply the output side og6144cp_fx2_v1 (output size 6144x3968, same 30.8 MB unit)"),
+    "X17": ("libJit_fx2_X17.so", "5bc163305c4ebea792d55b13372312ad7b0c603ba8c3fbd613aa2c27045a2490", "put back the output side og6144cp_fx2_v1"),
+    "X19": ("libJit_fx2_X19.so", "bffb6b855cbbd3fef7e9e562ed253c5b262ac7678ae1af4d5a655c6b63f9695f", "apply the encoder side ogfile6144_fx2_v1 (raster 6144x3968, +0x4c 9216, first-core rows 1984, MP4 size 6144x3968)"),
+    "X20": ("libJit_fx2_X20.so", "1adf8b908b5c943b120ffcee8787fd9206d8c2b970f9e582b8f83ba9c1e6c97c", "put back the encoder side ogfile6144_fx2_v1"),
+    # 6144x4096 (ran on a PAL FX2 2026-11-28)
+    "Z5": ("libJit_fx2_Z5.so", "a56a81e88d55f79ffdd4b3da16b5d9c56b2eedb6f52a43e3b15d79dd3f6c1c61", "apply the sensor side og6144tn880_fx2_v1 (PAL 0x880: first-stage records 6144x4096, square pixels)"),
+    "Z6": ("libJit_fx2_Z6.so", "fe8405a99199ff165af60a16c8c40b9f08a9964a66c940e90f2a046906b79fe4", "put back the sensor side og6144tn880_fx2_v1"),
+    "Z16": ("libJit_fx2_Z16.so", "df908c6afbf67d902231550bf61840bb225157cf45ea1477bab5ceb1d8160d61", "apply the output side og6144tcp_fx2_v1 (output size 6144x4096, output unit 32,505,856 B instead of 30,824,400)"),
+    "Z17": ("libJit_fx2_Z17.so", "fbe9986c5bfe2fcbcf3fd8dda5c039e76e88665de7595426de76825bd8165777", "put back the output side og6144tcp_fx2_v1"),
+    "Z19": ("libJit_fx2_Z19.so", "ad0978ff51ff52fa6363bc7a13d664d007cd63cb623c95ec894e6feae5875c8b", "apply the encoder side ogfile6144t_fx2_v1 (raster 6144x4096, MP4 size 6144x4096)"),
+    "Z20": ("libJit_fx2_Z20.so", "2489ea03d1c3c19a2b60c572188ed5f1e9c17809bc3d86b916570bc2108ddd39", "put back the encoder side ogfile6144t_fx2_v1"),
+    # 6528x4224 (ran on a PAL FX2 2026-11-28)
+    "T5": ("libJit_fx2_T5.so", "adf336a3982e33ed6d9f0665ac2a165987a04c59943d112d526598e540be4600", "apply the sensor side og6528mn880_fx2_v1 (PAL 0x880: first-stage records 6528x4224, L source width pinned 3548)"),
+    "T6": ("libJit_fx2_T6.so", "a79a562a3fa5cc8dab3d21fe09b047274419a1349afaf120fb29437fd5177080", "put back the sensor side og6528mn880_fx2_v1"),
+    "T16": ("libJit_fx2_T16.so", "650b6b6dda47b766cb9f9b3fdcfda359006b7d4f32d96e1d9f4eb5d78f092831", "apply the output side og6528mcp_fx2_v1 (output size 6528x4224, output unit 34,734,080 B instead of 30,824,400)"),
+    "T17": ("libJit_fx2_T17.so", "a694ede1cdb31e451d33e29e842934e6415d0b0e03d8a325901d720e311ddf8e", "put back the output side og6528mcp_fx2_v1"),
+    "T19": ("libJit_fx2_T19.so", "38c9cb854778cd46efcc1ee3184dbdb81bc71395ac5d07ce355bdf0709d9006d", "apply the encoder side ogfile6528m_fx2_v1 (raster 6528x4224, first-core rows 2112, MP4 size 6528x4224)"),
+    "T20": ("libJit_fx2_T20.so", "6ab7e0afbf45fc86627402d44ba771d8bdb4c4b2776b34b3cb7dd2345d7143c6", "put back the encoder side ogfile6528m_fx2_v1"),
+    # 6528x4288 (ran on a PAL FX2 2026-11-28)
+    "D5": ("libJit_fx2_D5.so", "a566e67bd8fc44f2271264544b80369aedaced1000feb2075d4b528a1b13e1b9", "apply the sensor side og6528gn880_fx2_v1 (PAL 0x880: first-stage records 6528x4288, L source width pinned 3548)"),
+    "D6": ("libJit_fx2_D6.so", "e214eaac55e93687086044bd5940357aecfdadf0757c31e16c09811e1bae2075", "put back the sensor side og6528gn880_fx2_v1"),
+    "D16": ("libJit_fx2_D16.so", "501f4f664622317231561b6757313267fb243a497ef86417ad30427f5cd230f9", "apply the output side og6528gcp_fx2_v1 (output size 6528x4288, output unit 35,258,368 B instead of 30,824,400)"),
+    "D17": ("libJit_fx2_D17.so", "03cd0ad02aa8d77993b6252597b5174c41dbd7c0b6a4269ecaf43ace202a3000", "put back the output side og6528gcp_fx2_v1"),
+    "D19": ("libJit_fx2_D19.so", "6bffbe076b5f021b772b5dc0f3138492d3a15b9b90cd283c547be92c657425fe", "apply the encoder side ogfile6528g_fx2_v1 (raster 6528x4288, first-core rows 2144, MP4 size 6528x4288)"),
+    "D20": ("libJit_fx2_D20.so", "e2d6edd34a9c02aceb65762c04f856ff7099b3af084d261a50fd0ed5d42fe03b", "put back the encoder side ogfile6528g_fx2_v1"),
+    # Kit 1.0 (2026-11-29): the A7 IV's De-Squeeze Display menu (dsqmenu_v7) ported to the FX2 1.01 as dsqmenu_fx2_v1 (modding/FX2_PORT_DSQMENU.md,
+    # F1259): appFw.so's menu tables in main-processor memory (through /proc/self/mem) and a code block that sets the preview lines S16 sets up.
+    # The A7 IV helper's levels 36-38 (readcheck.c unchanged, -DPB_H=helper_pp/expected_pb_dsqmenu_fx2_v1.h, helper_pp/build_pp.sh); U36 is the
+    # read-only check of the same sites (map only). After S16, its put back before S17 (fx2_apply.py --dsq-menu). Emulated; NOT RUN on an FX2.
+    "U37": ("libJit_fx2_U37.so", "e8737c57dc2afc403cdcaf638615011227081d36b2799ffbd896f46ee24058f6", "apply the De-Squeeze Display menu dsqmenu_fx2_v1 (3:2, 2:1, 2.25:1, 2.39:1, 2.55:1, 1.33V, 1.5V, 1.6V, 1.7V in movie and stills, a custom key)"),
+    "U38": ("libJit_fx2_U38.so", "38c82cf261bd55cf7ba2f5da2f0e707f1de758fd5cd768b54c4c0d927ae9affb", "put back the De-Squeeze Display menu dsqmenu_fx2_v1"),
 }
 # --- loader steps: begin (helper_fx2/sdboot/update_runner.py writes this block)
 # The start-up loader, build fx2boot_v1 ("sdboot": helper_fx2/sdboot/, modding/FX2_SDBOOT.md). W1..W18 bring its files to the camera's RAM disk
@@ -167,8 +213,20 @@ LOADER_BUILD = "fx2boot_v1"
 # --- loader steps: end
 WRITE_STEPS.update(LOADER_STEPS)
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "Z": 1700, "A": 1800, "W": 3500}[k[0]] + int(k[1:])
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "W": 3500}[k[0]] + int(k[1:])
                for k in WRITE_STEPS})
+# Pull request 19 of the public repo (a contributor's, merged 2026-11-29; folded into the map the same day, libraries byte for byte):
+# Steps that change one instruction of appFw.so's in-memory code (helper_fx2/rdhevc.c, s25hevc.c): XAVC S 4K 4:2:2 10-bit records
+# HEVC (VideoParamComb 2 -> 7) on its native sensor drive, so a PAL FX2 gets 4K 25p HEVC (see hevc25p.md). Each helper checks a
+# SHA-256 of the whole function, the word and its code mapping before it writes, and reads the word back. Battery out undoes it.
+APP_CODE_STEPS = {
+    "rdD": ("libJit_fx2_rdD.so", "ce3d2e38c04657dea0d8673901b62520684bb3a627d1a44c1f316eaf6dc0a88e"),    # record VPC 2 -> 7 (appFw+0x390fa3c)
+    "rdE": ("libJit_fx2_rdE.so", "8d7c06c3d3790b94e2600cb9a6972e7a45ea688f8030342d4c794c722ccbcdc3"),    # put back
+    "s25D": ("libJit_fx2_s25D.so", "be3e0cec51f727c910aa2538483b36e7c30497877ef73f8449993e66540b3dcd"),  # status/remaining VPC 2 -> 7 (appFw+0x390890c)
+    "s25E": ("libJit_fx2_s25E.so", "83cf7e522ba272eafd847a672c3d352c520126194a7751a7153af513b95c849e"),  # put back
+}
+PINS.update(APP_CODE_STEPS)
+LEVELS.update({k: 195 + i for i, k in enumerate(APP_CODE_STEPS)})
 WHICH = "check"
 FULL_HEIGHT_COLUMN = 5          # the register-matrix column of the full-height read-out (ogsq_fx2_v1's S0: mode 0x8c0 column 6 -> 5, as on the A7 IV)
 
@@ -548,7 +606,7 @@ def selftest(lib):
     else:
         check(f.get("ready") and not f.get("identity_differs"), "normal run: the %s helper reports a stock 1.01 camera as READY" % sim.how)
     if sim.how == "emulated":
-        want_sites = [x for x in expected()["cp_sites"] if not (WHICH == "dump" and x.get("check_only"))]     # v5: pal_* in the check only
+        want_sites = [x for x in expected()["cp_sites"] if not (WHICH == "dump" and x.get("check_only")) and WHICH not in APP_CODE_STEPS]     # v5: pal_* in the check only
         check(len(f["coprocessor_sites"]) == len(want_sites) and f["avcam_stock"] == 101 and len(f["libmpr_sites"]) == expected()["lm_sites"] == 6,
               "normal run: every coprocessor site, 6 libmpr (4 rows, 2 MP4 header heights) and 101 av-cam sites are reported")
         check(sum(1 for x in f["coprocessor_sites"] if x["name"].startswith("rawbuf_") and x["state"] == "STOCK") == 4,
