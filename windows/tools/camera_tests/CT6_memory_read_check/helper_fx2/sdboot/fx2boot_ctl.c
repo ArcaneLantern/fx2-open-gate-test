@@ -5,8 +5,6 @@
  *                   helper wrote at the last power-on. Writes nothing but the kit's result file (RAM).
  *   MODE_RUN        RAM only. Checks the files on the RAM disk against the build's list, then starts the helper from there once, now, as a
  *                   process of its own, with the chosen plan. This is the test of the helper WITHOUT any start-up hook and without flash.
- *   MODE_REPORT     read-only. The helper's log and the whole result of every step of its last run, each line behind "| ", for the
- *                   session folder (the status step shows the outcome lines only). Writes nothing but the kit's result file (RAM).
  *   MODE_PLAN       RAM only. Writes the plan's name (PLAN_NAME, a few bytes) to the RAM copy. The install step copies it to flash with the
  *                   files; an installed loader's plan is changed by bringing the files again, choosing, and installing again.
  *   MODE_OFF / _ON  makes / removes /etc/fx2boot/off: with it the start-up hook starts nothing. Flash, one empty file.
@@ -30,15 +28,10 @@
 #define MODE_ON 5
 #define MODE_INSTALL 6
 #define MODE_UNINSTALL 7
-#define MODE_REPORT 8
 #ifndef MODE
 #error "build with -DMODE=MODE_..."
 #endif
-#if MODE == MODE_REPORT
-#define MAX_FILE (704 * 1024)                 /* the check's own result is at most 640 KB */
-#else
 #define MAX_FILE (256 * 1024)
-#endif
 #define NR_FILES (sizeof fx2boot_files / sizeof fx2boot_files[0])
 #define NR_rt_sigprocmask 135
 #define CLONE_VM 0x100
@@ -115,7 +108,7 @@ MAYBE static int preload_state(int show)
     return 2;
 }
 
-#if MODE == MODE_STATUS || MODE == MODE_UNINSTALL || MODE == MODE_REPORT
+#if MODE == MODE_STATUS || MODE == MODE_UNINSTALL
 /* The names in a folder that `want` accepts (all, when it is 0), handed to `each` once the listing is closed, so `each` may remove them.
  * At most 64 names per pass; with `again` set the folder is listed anew while a pass was full (for removals: at most 16 passes).
  * Returns 0 when the folder cannot be read. */
@@ -144,7 +137,7 @@ static int for_names(const char *dir, int (*want)(const char *name), void (*each
     return 1;
 }
 static int starts(const char *s, const char *with) { for (u64 i = 0; with[i]; i++) if (s[i] != with[i]) return 0; return 1; }
-MAYBE static int is_legacy(const char *name) { return starts(name, "fx2_") || starts(name, "fx2in_"); }      /* what earlier research builds left in /etc */
+static int is_legacy(const char *name) { return starts(name, "fx2_") || starts(name, "fx2in_"); }      /* what earlier research builds left in /etc */
 #endif
 
 #if MODE == MODE_STATUS
@@ -164,12 +157,68 @@ static void outcome_of(const char *dir, const char *name)
         while (e < n && big[e] != '\n') e++;
         const char *l = (const char *)big + a;
         u64 len = (u64)(e - a);
-        if ((len > 5 && (starts(l, "DONE") || starts(l, "NOTHING") || starts(l, "NOT DONE") || starts(l, "!!") || starts(l, "UNDO") || starts(l, "== level")
-                         || starts(l, "VERDICT") || starts(l, "places not") || starts(l, "buffer physical") || starts(l, "camera application:")))) {
+        /* The outcome lines of one saved step result. A read-only step's outcome is its VERDICT line (X21, or the kit's own check):
+         * without it the entry was printed with nothing under it. "other " and "lm " carry the bytes a read step reports. */
+        if ((len > 5 && (starts(l, "DONE") || starts(l, "NOTHING") || starts(l, "NOT DONE") || starts(l, "VERDICT") || starts(l, "!!")
+                         || starts(l, "UNDO") || starts(l, "== level") || starts(l, "lm ") || starts(l, "other ")))) {
             put("    "); puttext(big + a, len > 300 ? 300 : len); put("\n");
         }
         a = e + 1;
     }
+}
+
+/* One line of a file, printed with a label: the first line only, cut to 120 characters (enough to see what answers). */
+static void probe_line(const char *label, const char *path)
+{
+    u8 b[160];
+    put("  "); put(label); put(": ");
+    i64 n = slurp(path, b, sizeof b);
+    if (n <= 0) { put(n == 0 ? "empty\n" : "absent\n"); return; }
+    u64 m = 0;
+    while (m < (u64)n && b[m] != '\n' && b[m] != 0) m++;
+    puttext(b, m > 120 ? 120 : m); put("\n");
+}
+/* Every name in a folder, as one line: the block devices are named by whatever the layer below the camera app calls them. */
+static void probe_dir(const char *label, const char *path)
+{
+    static u8 d[4096];
+    static char names[48][64];
+    u64 count = 0;
+    i64 fd = sys_open(path, O_RDONLY | O_DIRECTORY, 0), n;
+    put("  "); put(label); put(": ");
+    if (fd < 0) { put("absent\n"); return; }
+    while ((n = sc(NR_getdents64, fd, (i64)d, sizeof d, 0, 0, 0)) > 0)
+        for (i64 p = 0; p < n; ) {
+            const char *nm = (const char *)d + p + 19;
+            u64 len = slen(nm);
+            if (!(nm[0] == '.' && (nm[1] == 0 || (nm[1] == '.' && nm[2] == 0))) && len < 64 && count < 48) {
+                for (u64 k = 0; k <= len; k++) names[count][k] = nm[k];
+                count++;
+            }
+            p += *(const unsigned short *)(d + p + 16);
+        }
+    sys_close(fd);
+    if (!count) { put("(empty)\n"); return; }
+    for (u64 i = 0; i < count; i++) { if (i) put(" "); put(names[i]); }
+    put("\n");
+}
+/* The SD card, asked three ways, all read-only: the block layer's own list of devices, the partitions it found, and the uevent of
+ * each device (an SD card's carries its product name). The camera application is never shown the card as a mount. */
+static void block_list(void)
+{
+    probe_dir("/sys/block", "/sys/block");
+    probe_dir("/sys/class/block", "/sys/class/block");
+    probe_dir("/sys/bus/mmc/drivers", "/sys/bus/mmc/drivers");
+    probe_dir("/sys/bus/mmc/devices", "/sys/bus/mmc/devices");
+    probe_line("mmcblk0 size (512-byte sectors)", "/sys/block/mmcblk0/size");
+    probe_line("mmcblk0 removable", "/sys/block/mmcblk0/removable");
+    probe_line("mmcblk0/uevent", "/sys/block/mmcblk0/uevent");
+    probe_line("mmcblk0/device/name", "/sys/block/mmcblk0/device/name");
+    probe_line("mmcblk0/device/type", "/sys/block/mmcblk0/device/type");
+    probe_line("mmcblk0/device/cid", "/sys/block/mmcblk0/device/cid");
+    probe_dir("mmcblk0 partitions", "/sys/block/mmcblk0");
+    probe_line("mmc_host/mmc0 present", "/sys/class/mmc_host/mmc0/device/present");
+    probe_dir("/dev block names", "/dev");
 }
 
 static void run(void)
@@ -203,48 +252,25 @@ static void run(void)
     if (!for_names("/etc", is_legacy, legacy_name, 0)) put("  (the folder could not be listed)\n");
     put("the helper's reports of its last run (RAM):\n");
     for_names("/tmp_wbshd", is_report, outcome_of, 0);
-    put("(each result whole, and the whole log: the report step, W43)\n");
     put("the helper's log (RAM, the last 6000 characters):\n");
     i64 n = slurp(RUN_LOG, big, sizeof big);
     if (n == -1) put("  (none: the helper has not run since the battery was last out)\n");
     else if (n >= 0) puttext(big + (n > 6000 ? n - 6000 : 0), (u64)(n > 6000 ? 6000 : n));
     put("the loader's names on the RAM disk:\n");
     for_names("/tmp_wbshd", is_ours, list_name, 0);
-    put("DONE: status read; nothing was written\n");
-    out_end();
-}
-#endif
-
-#if MODE == MODE_REPORT
-static int is_report(const char *name) { return starts(name, "fx2boot_"); }
-/* One file whole, printable characters only, every line behind "| " so that no line of it reads as an outcome line of THIS step. */
-static void whole(const char *path, const char *name)
-{
-    i64 n = slurp(path, big, sizeof big);
-    put("==== "); put(name);
-    if (n == -1) { put(": absent\n"); return; }
-    u64 len = n == -2 ? sizeof big : (u64)n;
-    put(": "); putn((i64)len); put(n == -2 ? " bytes shown, the file is longer\n" : " bytes\n");
-    for (u64 a = 0; a < len; ) {
-        u64 e = a;
-        while (e < len && big[e] != '\n') { if (big[e] < 32 || big[e] >= 127) big[e] = '.'; e++; }
-        if (out_total + (e - a) + 4096 > OUT_CAP) { put("==== cut here: the report is full\n"); return; }
-        put("| "); putblock(big + a, e - a); put("\n");
-        a = e + 1;
+    /* The SD card as an on/off switch (experiment, 2026-11-27). The card is NOT in /proc/mounts, even with a card in and the camera
+     * writing to it: the camera application is never shown it. So the switch has to ask the block layer instead. These lines only READ,
+     * and say whether each place answers at all - the first question is which of them exists on an FX2. */
+    put("the SD card, for the on/off switch (read-only; 'absent' means the place does not answer here):\n");
+    {
+        int a = sys_exists("/dev/mmcb1"), b = sys_exists("/dev/mmcb");
+        put("  the switch, as fx2boot.sh reads it: ");
+        if (a || b) { put("ON (a card is in: "); put(a ? "/dev/mmcb1" : "/dev/mmcb"); put(a && b ? " and /dev/mmcb" : ""); put(")\n"); }
+        else put("OFF (no card: /dev/mmcb1 and /dev/mmcb are absent) - a power-on would apply nothing\n");
+        put("  (a power-on with no card applies nothing; 'run now' over USB is not gated by the card)\n");
     }
-    put("==== end of "); put(name); put("\n");
-}
-static void whole_named(const char *dir, const char *name)
-{
-    if (join(path_a, sizeof path_a, dir, "/") && join(path_b, sizeof path_b, path_a, name)) whole(path_b, name);
-}
-
-static void run(void)
-{
-    if (!out_begin("the helper's last run in full, build " FX2BOOT_BUILD ": its log and every step's result; read-only")) return;
-    put("DONE: report read; nothing was written. What follows is for the session folder: the log, then each step's whole result, every line behind \"| \"\n");
-    whole(RUN_LOG, "fx2boot.log");
-    if (!for_names("/tmp_wbshd", is_report, whole_named, 0)) put("==== the RAM disk could not be listed\n");
+    block_list();
+    put("DONE: status read; nothing was written\n");
     out_end();
 }
 #endif

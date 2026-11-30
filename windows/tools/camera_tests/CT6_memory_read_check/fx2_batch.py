@@ -44,24 +44,51 @@ PLANS = {
     # A16 alone ran on this FX2 2026-11-27 on top of S16 and showed the 2.25:1 preview.
     "og2560a": ("check", "L13", "H5", "L16", "L19", "S16", "A16"),
     "og57a": ("check", "L13", "K5", "K16", "K19", "S16", "A16"),
+    # Pull request 18 of the public repo (merged 2026-11-29, folded into the map the same day):
+    # Open gate beyond 5.7K (og_beyond57k/README.md). PAL only (mode 0x880, XAVC S 4K 25p): each ran on a PAL FX2 1.01, 2026-11-28.
+    # From 6144x4096 up record 4:2:0 8-bit (100M). End with a battery pull: do not change the file format or frame rate while applied.
+    "og5760x4224": ("check", "L13", "V5", "V16", "V19", "S16"),
+    "og6144x3968": ("check", "L13", "X5", "X16", "X19", "S16"),
+    "og6144x4096": ("check", "L13", "Z5", "Z16", "Z19", "S16"),   # 3:2, square pixels; output units 30.8 -> 32.5 MB
+    "og6528x4224": ("check", "L13", "T5", "T16", "T19", "S16"),   # output units 34.7 MB
+    "og6528x4288": ("check", "L13", "D5", "D16", "D19", "S16"),   # 28 MP, the largest that ran; output units 35.3 MB
+    # Pull request 19 of the public repo (merged 2026-11-29, folded into the map the same day):
+    # HEVC at 25p on PAL (hevc25p.md): XAVC S 4K 25p 4:2:2 10-bit records HEVC (VideoParamComb 2 -> 7) on its native sensor drive.
+    # Set XAVC S 4K 25p 140M 4:2:2 10-bit before recording; do not use S 4K 24p 200M/280M while applied. Battery pull or the restore.
+    "s4khevc": ("check", "rdD", "s25D"),                                  # 4K 25p HEVC 4:2:2 10-bit (ran 2026-11-28)
+    "s4khevc_restore": ("check", "rdE", "s25E"),
+    "og57hevc": ("check", "L13", "K5", "K16", "K19", "S16", "rdD", "s25D"),  # 5760x3840 25p HEVC 4:2:2 10-bit, ~300 Mb/s (ran 2026-11-28)
+}
+PAL_ONLY = {"og5760x4224", "og6144x3968", "og6144x4096", "og6528x4224", "og6528x4288",   # their sensor steps are mode 0x880's
+            "s4khevc", "s4khevc_restore", "og57hevc"}                                     # HS 4K has 24p/30p on NTSC already; untried there
+
+
+APP_CODE_WHAT = {
+    "rdD": "change appFw.so's code: the record path's XAVC S 4K 4:2:2 10-bit VideoParamComb 2 -> 7 (AVC -> HEVC), one instruction",
+    "rdE": "put back rdD (record VideoParamComb 7 -> 2)",
+    "s25D": "change appFw.so's code: the status / remaining-time copy of the same VideoParamComb 2 -> 7, one instruction",
+    "s25E": "put back s25D (VideoParamComb 7 -> 2)",
 }
 # The start-up loader (helper_fx2/sdboot, SDBOOT.md; 2026-11-28). Its files go to the camera's RAM disk piece by piece (F.LOADER_STAGE), then:
 #   loader_try_*      RAM ONLY: the helper is started once, now, from the RAM copy, as a process outside the camera application. Nothing is
 #                     installed. loader_try_check only READS (the test to run first); the others apply that plan as the kit's steps do.
 #   loader_install_*  FLASH: the files are copied to /etc/fx2boot and /etc/ld.so.preload is written. Needs --writes-flash.
 #   loader_status     read-only; loader_uninstall, loader_off, loader_on: FLASH (they need --writes-flash too).
-#   loader_report     read-only: the whole result of every step of the helper's last run, and its log, into the session folder.
 # The read-only check runs first in the plans that bring files or install; status, off, on and uninstall need no check: the way back must
 # not depend on the camera's state.
 _STAGE = ("check",) + tuple(F.LOADER_STAGE)
 PLANS.update({"loader_try_%s" % plan: _STAGE + (step, "W30") for plan, step in F.LOADER_PLANS.items()})
 PLANS.update({"loader_install_%s" % plan: _STAGE + (step, "W40") for plan, step in F.LOADER_PLANS.items() if plan != "check"})
-PLANS.update({"loader_status": ("W42",), "loader_report": ("W43",), "loader_uninstall": ("W41",), "loader_off": ("W58",), "loader_on": ("W59",)})
-NO_CHECK_PLANS = ("loader_status", "loader_report", "loader_uninstall", "loader_off", "loader_on")
+PLANS.update({"loader_status": ("W42",), "loader_uninstall": ("W41",), "loader_off": ("W58",), "loader_on": ("W59",)})
+NO_CHECK_PLANS = ("loader_status", "loader_uninstall", "loader_off", "loader_on")
 
 
 def what(step):
-    return F.WRITE_STEPS[step][2] if step in F.WRITE_STEPS else "the read-only check (fx2read): identity, every site stock or target, nothing written"
+    if step in F.WRITE_STEPS:
+        return F.WRITE_STEPS[step][2]
+    if step in F.APP_CODE_STEPS:
+        return APP_CODE_WHAT[step]
+    return "the read-only check (fx2read): identity, every site stock or target, nothing written"
 
 
 FAMILY = None      # live runs: "NTSC" or "PAL", the family the plan's sensor-side step was picked for (set in main)
@@ -71,6 +98,9 @@ def step_ok(step, facts):
     s3 = facts["s3"]
     if step in F.WRITE_STEPS:
         return s3["ok"], s3["outcome"]
+    if step in F.APP_CODE_STEPS:                       # these print no identity section: their own guards and the read-back decide
+        name = "rdhevc" if step.startswith("rd") else "s25hevc"
+        return bool(facts.get("header_ok") and s3.get("ready") and ("fx2read_v5 %s " % name) in s3.get("header", "")), s3.get("verdict", "no verdict")
     ready = (facts.get("header_ok") and s3.get("ready") and not s3.get("identity_differs") and s3.get("identity_same", 0) > 0
              and any(v in s3.get("header", "") for v in ("fx2read_v1 ", "fx2read_v2 ", "fx2read_v3 ", "fx2read_v4 ", "fx2read_v5 ")))
     if ready and FAMILY:
@@ -157,6 +187,10 @@ def simulate_batch(plan, libs):
     canned = R.run_helper
 
     def run_helper(data):
+        if F.WHICH in F.APP_CODE_STEPS:
+            name = "rdhevc" if F.WHICH.startswith("rd") else "s25hevc"
+            return (("fx2read fx2read_v5 %s apply for ILME-FX2 1.01; WRITES the camera application's RAM only (simulated)\n"
+                     "VERDICT READY (simulated)\n== done\n" % name).encode(), "replayed")
         return (replay, "replayed") if F.WHICH == "check" else canned(data)
     c.use_pmca()
     session = c.Session("simulated", write=False, test="CT6")
@@ -210,27 +244,29 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="checks and the simulated run only; nothing is sent")
     ap.add_argument("--go", action="store_true")
     ap.add_argument("--firmware-shown")
-    ap.add_argument("--writes-flash", action="store_true", help="needed for a plan with a start-up loader step that can write the camera's flash")
     ap.add_argument("--ntsc", action="store_true", help="the camera is set to NTSC: the plans' own sensor-side steps (L5 / H5 / K5)")
     ap.add_argument("--pal", action="store_true", help="the camera is set to PAL: the PAL sensor-side steps (Q5 / P5 / J5, mode 0x880)")
+    ap.add_argument("--writes-flash", action="store_true", help="needed for a plan with a start-up loader step that can write the camera's flash")
     a = ap.parse_args()
     import fx2_apply as A
     global FAMILY
-    # A start-up loader plan has no sensor-side step of its own to swap: its helper's plan names the family (og2560 / og2560pal), and that
-    # helper's steps refuse on a camera of the other family. So no family is chosen (and none is asked for) for a loader plan.
-    loader = a.plan.startswith("loader_")
-    if loader and (a.ntsc or a.pal):
-        raise SystemExit("A start-up loader plan takes no --ntsc / --pal: the family is in the plan's name (loader_..._og2560 or ..._og2560pal). Nothing was sent.")
-    family = None if loader else A.choose_family(a, a.go and not a.dry_run)   # --ntsc / --pal, else the newest saved check, else asked (live)
-    plan = tuple(A.PAL_STEPS.get(s, s) for s in PLANS[a.plan]) if family == "PAL" else PLANS[a.plan]
+    if a.plan.startswith("loader_"):
+        # The loader plans have no sensor-side step, and the way back (status, off, on, uninstall) must not ask or depend on a saved check.
+        family = None
+        plan = PLANS[a.plan]
+    else:
+        family = A.choose_family(a, a.go and not a.dry_run)   # --ntsc / --pal, else the newest saved check, else asked (live)
+        plan = tuple(A.PAL_STEPS.get(s, s) for s in PLANS[a.plan]) if family == "PAL" else PLANS[a.plan]
+    if a.plan in PAL_ONLY and family != "PAL":
+        raise SystemExit("%s is for a camera set to PAL (mode 0x880, 25p); this run is %s. Nothing was sent." % (a.plan, family))
     flash = [s for s in plan if s in F.LOADER_FLASH]
     libs = {}
     for step in plan:
-        if step not in F.WRITE_STEPS and step != "check":
+        if step not in F.WRITE_STEPS and step not in F.APP_CODE_STEPS and step != "check":
             raise SystemExit("%s is not a step of this kit. Nothing was sent." % step)
         libs[step] = F.use(step)                       # the pinned build, or it stops here
     session, sent = offline_checks(plan, libs)
-    print("FX2 1.01, batch %s (%s): %d steps in one connection: %s" % (a.plan, family or "start-up loader", len(plan), " ".join(plan)))
+    print("FX2 1.01, batch %s%s: %d steps in one connection: %s" % (a.plan, (" (%s)" % family) if family else "", len(plan), " ".join(plan)))
     for n, step in enumerate(plan, 1):
         print("  %d. %s  %s  (library %s...)" % (n, step, what(step), F.PINS[step][1][:16]))
     print("Offline: every library pinned, the kit's refusals and self-test passed for each, and the whole batch ran on the simulated camera "
@@ -244,7 +280,7 @@ def main():
         raise SystemExit("This plan can write the camera's flash: it needs --writes-flash as well. Nothing was sent.")
     if not a.go or a.firmware_shown != F.FIRMWARE:
         raise SystemExit("A live run needs --go and --firmware-shown %s. Nothing was sent." % F.FIRMWARE)
-    FAMILY = family                                    # the in-connection check must read the camera as this family (None: a loader plan)
+    FAMILY = family                                    # the in-connection check must read the camera as this family
     if plan[0] != "check" and a.plan not in NO_CHECK_PLANS:   # without the in-connection check, the kit's rule: a saved READY check first
         chk = A.last_check()
         if chk is None or not chk[1]:
