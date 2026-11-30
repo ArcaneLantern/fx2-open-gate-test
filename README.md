@@ -121,6 +121,8 @@ If macOS refuses to open a .command file ("unidentified developer" or "could not
 
 ## Android (not run on a phone or camera yet)
 
+**App 1.0.1 (2026-11-29): USB fix.** The app now sends every USB write to the camera in pieces of 16 KB, as a PC does. Before, a phone often failed to send the larger programs (about 50 KB) in one go: the run stopped with "The write got no answer" and the camera dropped off USB (seen on an A7S III tester's phone). The camera receives exactly the same data, and the kit's files are unchanged. Not run on a phone yet.
+
 **App 1.0 (2026-11-29): the De-Squeeze Display menu.** The new *De-Squeeze Display menu* option adds the menu step to every state and put back with the screen step (not to the tests): see "The De-Squeeze Display menu". The app shows version 1.0, the same number as the launchers. Not yet run on an FX2.
 
 **App 0.9 (2026-11-29): new screen.** It scrolls at any text size, with *Setup* and *Log* tabs; *Self-test*, *Dry run*, *USB devices* and *Export logs* are under *Tools*; a run shows its last line, whether the camera is on USB and then the result in a bar at the bottom, and *Share zip* sends the exported logs from the phone. The buttons run the same steps as before.
