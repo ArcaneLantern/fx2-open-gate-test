@@ -1,7 +1,9 @@
 r"""Build the De-Squeeze Display menu design of the A7C II menu branch: the A7 IV's dsqmenu_v7 (nine choices for movie AND stills, one
 setting for both, a custom key on stills and movie keys, greyed outside the shooting modes, runtime labels; modding/DSQMENU_V7.md) for one
-build of that branch. Builds: fx2_101 (FX2 1.01) -> design dsqmenu_fx2_v1. The A7C II (a7c2_201) is meant to become a second entry of
-BUILDS later; it is not built here. modding/FX2_PORT_DSQMENU.md.
+build of that branch. Builds: fx2_101 (FX2 1.01) -> design dsqmenu_fx2_v1 (modding/FX2_PORT_DSQMENU.md); a7c2_201 (A7C II 2.01) -> design
+dsqmenu_c2_v1 (2026-11-29, M2 of modding/A7C2_PORT_DSQMENU.md: Sony's De-Squeeze Display is hidden on that body, so the nine rows and the leaf
+also get their column-9 flags; its own pool file build/dsqmenu_pp/pool_a7c2.h, compiled with the same menu.c from a temporary copy, so the
+FX2's pool.h is never touched by it; its C2 key cycle lcdcycle_c2_v1 shares lines A / B / T and is checked against the block's words).
 
 Every address comes from build/find_dsqmenu_c2.py (M0: evidence/fx2/dsqmenu_fx2_m0.json, asserted against BUILDS below) and the site plan of
 build/emu_dsq_menu_c2.py (M1). One block source, build/dsqmenu_pp/menu.c; this script writes its pool.h for the build.
@@ -24,6 +26,8 @@ Sony's getter and commit) against a model of the coprocessor lines.
 
   C:\Python313\python.exe -B -P build/build_dsqmenu_pp.py --build fx2_101
       writes build/dsqmenu_pp/pool.h, modding/designs/dsqmenu_fx2_v1.json, evidence/fx2/dsqmenu_fx2_v1_block_emu.json
+  C:\Python313\python.exe -B -P build/build_dsqmenu_pp.py --build a7c2_201
+      writes build/dsqmenu_pp/pool_a7c2.h, modding/designs/dsqmenu_c2_v1.json, evidence/a7c2/dsqmenu_c2_v1_block_emu.json
 """
 import hashlib
 import io
@@ -77,10 +81,15 @@ BUILDS = {
                 like=0x40C394C, like_index=0x41F, index=0x421),
         text={"3:2": 0x200A094, "2:1": 0x21C6193, "2.39:1": 0x21C6195},
         funcs=dict(dlsym=0x1991230, system_mode=0x2BE6B60, vdf_layout=0x385B90C, sony_get=0x1EE31DC, sony_commit=0x1F671CC),
+        # what those call (checked only): the getter's lock and model word, the commit's value_of(alias), the system mode's offset, the
+        # wrapper's detail::vdf_set_yuv_layout
+        calls=dict(lock_ctor=0x31A6C80, dsq_word=0x2BF4768, value_of=0x1EAD284, sm_offset=0xCF70, vdf_detail=0x3888D34),
+        dsq_shown=True, pool_h="build/dsqmenu_pp/pool.h",
         off_alias=3169, libobj=dict(inst=0x174F7C, mktext=0x1245A0, impl=0x2EC9A8),
         cp=dict(fit=0x1F9E98, ratio=0x1FA328, layout=0x1FA42C, calculator=0x1FA0C0, on_check=0x73518C, A=0x1F9EEC, B=0x1FA35C, SS=0x1F9E9C,
                 SF=0x1F9F00, SJ=0x1FA33C, SJ_byte=0x1FA33F, SJ_on=0x18, SK_ins=0x1FA36E, T=(0xF79714, 0xF7978C, 0xF79804),
-                ST=(0xF796FC, 0xF79774, 0xF797EC), tables=(0xF796D4, 0xF7974C, 0xF797C4)),
+                ST=(0xF796FC, 0xF79774, 0xF797EC), tables=(0xF796D4, 0xF7974C, 0xF797C4),
+                layout_window=(0x2B0, 0x2F4), on_check_reads=(("ldr.w", "r1, [r0, #0x798]"), ("ldrb", "r2, [r0, #1]"))),
         # name, first word, words, guard word offsets from the first word (inside its 64-byte line, never a word any line writes)
         lines=[("A", 0x1F9EEC, 1, (-3, -2, -1, 1)), ("B", 0x1FA35C, 2, (-1, 2, 3)),
                ("T0", 0xF79714, 2, (-1, 2, 3, 4)), ("T1", 0xF7978C, 2, (-1, 2, 3, 4)), ("T2", 0xF79804, 2, (-1, 2, 3, 4)),
@@ -88,6 +97,71 @@ BUILDS = {
                ("SJ", 0x1FA33C, 1, (-3, -2, -1)),
                ("ST0", 0xF796FC, 1, (-3, -2, -1)), ("ST0b", 0xF79700, 1, (1, 2, 3)), ("ST1", 0xF79774, 2, (-2, -1, 2)),
                ("ST2", 0xF797EC, 2, (-2, -1, 2, 3))]),
+    # A7C II 2.01 (M0: build/find_dsqmenu_c2.py main(), evidence/a7c2/dsqmenu_c2_m0.json; M1: build/emu_dsq_menu_c2.py). Column 9; Sony's
+    # De-Squeeze Display hidden (leaf and rows flagged 0 in column 9: the design flags them); the Angle donors 1551..1546 hidden too.
+    # cpapp: the FX2's code at other addresses; the first frame table's entry 5 lies in ONE 64-byte line here (0xec4338..3f), kept as the two
+    # one-word descriptors ST0 / ST0b of the FX2 (guards in that line); T2 starts its line (guards after it, as lcdcycle_c2_v1's); SS ends its
+    # line (guards before it); SK's line starts at SK - 10 words; line A's line also holds SF (written without undoing each other, as B and SK)
+    "a7c2_201": dict(
+        camera="ILCE-7CM2 (A7C II), firmware 2.01", design="dsqmenu_c2_v1", magic=0x43515344, menu_machine="a7c2_201",
+        m0="evidence/a7c2/dsqmenu_c2_m0.json", evidence="evidence/a7c2/dsqmenu_c2_v1_block_emu.json",
+        menu_evidence="evidence/a7c2/dsqmenu_c2_v1_menu_emu.json",
+        screen_step="lcdfill_c2_v2", exclusive_with=[], cycle="lcdcycle_c2_v1",
+        rw_delta=0x10000, row_bytes=0xB8, col=9,
+        option_index=0x51C7168, options=5424, leaf=0x5A10C08, leaf_number=1057, dsq_group=1044,
+        rows=(3163, 3164, 3165), donors=(1551, 1550, 1549, 1548, 1547, 1546), dsq_setting=0x7E8, donor_setting=0x638, donor_group=417,
+        group_array=0x3DD2960, group_container=0x7602F70, event_array=0x3DE02E8, event_pairs=576, event_container=0x7603030,
+        ev_on=0x21600A4, ev_off=0x21600A5, ev_none=0x20000001, ev_mid=1031, ev_leaf=0x5A28BA8, key_screen=(0x4B7, 0xD4),
+        stock_cb={0x58: 0x59AB578, 0x70: 0x1BF20E0, 0x78: 0x1BA4670, 0x80: 0x1C13210, 0x88: 0x1C2732C, 0xA8: 0x1BA4590},
+        ck=dict(table=0x3E3A0B8, tabs=6, group=0x3EAD860, menu_group=0x38, count=0x3EAD868, count0=4, item=0x3EADCAC, item_bytes=0x110,
+                like=0x3EADA8C, like_index=0x41F, index=0x421),
+        text={"3:2": 0x200A094, "2:1": 0x21C6193, "2.39:1": 0x21C6195},
+        funcs=dict(dlsym=0x165E810, system_mode=0x285F040, vdf_layout=0x34C5F18, sony_get=0x1BA4670, sony_commit=0x1C2732C),
+        calls=dict(lock_ctor=0x2E06CC0, dsq_word=0x286CB68, value_of=0x1B6EB2C, sm_offset=0xCF50, vdf_detail=0x34F132C, sony_apply=0x266FFAC),
+        dsq_shown=False, pool_h="build/dsqmenu_pp/pool_a7c2.h",
+        off_alias=3163, libobj=dict(inst=0x174F78, mktext=0x12459C, impl=0x2EC9B8),
+        cp=dict(fit=0x1F8EF8, ratio=0x1F9120, layout=0x1F9224, calculator=0x6CE33E, on_check=0x6E3134, A=0x1F8F4C, B=0x1F9154, SS=0x1F8EFC,
+                SF=0x1F8F60, SJ=0x1F9134, SJ_byte=0x1F9137, SJ_on=0x18, SK_ins=0x1F9166, T=(0xEC4350, 0xEC43C8, 0xEC4440),
+                ST=(0xEC4338, 0xEC43B0, 0xEC4428), tables=(0xEC4310, 0xEC4388, 0xEC4400),
+                layout_window=(0x29E, 0x2E6), on_check_reads=(("ldr.w", "r1, [r0, #0x778]"), ("ldrb", "r0, [r0, #1]"))),
+        lines=[("A", 0x1F8F4C, 1, (-3, -2, -1, 1)), ("B", 0x1F9154, 2, (-1, 2, 3)),
+               ("T0", 0xEC4350, 2, (-1, 2, 3, 4)), ("T1", 0xEC43C8, 2, (-1, 2, 3, 4)), ("T2", 0xEC4440, 2, (2, 3, 4, 5)),
+               ("SS", 0x1F8EFC, 1, (-3, -2, -1)), ("SF", 0x1F8F60, 3, (3, 4, 5, 6)), ("SK", 0x1F9168, 2, (-10, -1, 2, 3)),
+               ("SJ", 0x1F9134, 1, (-3, -2, -1)),
+               ("ST0", 0xEC4338, 1, (-3, -2, -1)), ("ST0b", 0xEC433C, 1, (-6, -5, -4)), ("ST1", 0xEC43B0, 2, (-2, -1, 2)),
+               ("ST2", 0xEC4428, 2, (-2, -1, 2, 3))]),
+}
+BUILDS["fx2_101"].update(menu_evidence="evidence/fx2/dsqmenu_fx2_v1_menu_emu.json", cycle=None)
+BUILDS["fx2_101"]["calls"]["sony_apply"] = 0x29E3CF4
+# the texts of each build's design that are not the same on both (the FX2's as they were before the A7C II was added: its outputs are
+# unchanged byte for byte)
+NOTES = {
+    "fx2_101": dict(
+        layout="0x73518c returns 1 (calculator instead of the ratio function) when Sony's De-Squeeze record "
+               "(object slot 0x798: byte 0 the code nonzero, byte 1 == 1) says on, unless the picture record's tag 0x17 byte is set, and only when "
+               "the word at 0x11e1b0c + 4 (0x737cb6) or object slot 0x480 is nonzero. What those two are (possibly the movie state) is not "
+               "resolved, so whether Sony's de-squeeze also takes over on stills is not known; the picture code is not tested. The block "
+               "turns Sony's setting Off at every choice, in movie and on stills",
+        why="with Sony's De-Squeeze on, cpapp's layout 0x1fa42c takes the de-squeeze calculator 0x1fa0c0 instead of the ratio "
+            "function 0x1fa328 our lines are in (0x73518c; in movie, where the feature is Sony's; on stills not known: see coprocessor_layout)",
+        goes_with=["not with dsq15_fx2_v1 (A16: Sony's own 1.3x at 2.25:1); the block turns Sony's De-Squeeze Off at every choice"],
+        data_order="data segment: the row sites (text, value + setting), the label slots (the file's ids, unchanged), the leaf events "
+                   "+0x18/+0x1c, key screen +0x24, then the count +0x54 (last)"),
+    "a7c2_201": dict(
+        layout="0x6e3134 returns 1 (calculator 0x6ce33e instead of the ratio function) when Sony's De-Squeeze record (object slot 0x778: "
+               "byte 0 nonzero, byte 1 == 1) says on, unless the picture record's tag 0x17 byte is set; no other condition on this body (the "
+               "FX2's check also needs 0x737cb6 or slot 0x480), so with it on it would take over in movie and on stills alike. Sony's item is "
+               "hidden on the A7C II and normally Off; the block turns Sony's setting Off at every choice all the same",
+        why="with Sony's De-Squeeze on (its item is hidden on this body: normally Off), cpapp's layout 0x1f9224 takes the de-squeeze "
+            "calculator 0x6ce33e instead of the ratio function 0x1f9120 our lines are in (0x6e3134, in movie and on stills alike)",
+        goes_with=["with the C2 key cycle lcdcycle_c2_v1 (opt-in, --cycle): it writes lines A, B and the movie entries with words that are the "
+                   "block's own (its 3:2 / 2:1 / 2.4:1 are the block's states 0 / 1 / 3, asserted), none of its guards is a word the block "
+                   "writes: after a press the menu shows the cycle's state, after a menu choice of 3:2, 2:1 or 2.39:1 a press steps on from it; "
+                   "any other choice (2.25:1, 2.55:1, the turned states) is no state the cycle knows, so a press then does nothing (its own "
+                   "case: no known state, nothing written) until one of those three is chosen in the menu. The cycle writes the movie lines only",
+                   "the block turns Sony's De-Squeeze Off at every choice (hidden on this body, normally Off already)"],
+        data_order="data segment: the row sites (text, value + setting, the nine rows' column-9 flags), the label slots (the file's ids, "
+                   "unchanged), the leaf events +0x18/+0x1c, key screen +0x24, its column-9 flag +0x3e, then the count +0x54 (last)"),
 }
 ALIASES = None                                        # set by use()
 P = None
@@ -166,19 +240,23 @@ def check_table():
     L = T["leaf"]
     assert {k: e.rel[L + k] for k in T["stock_cb"]} == T["stock_cb"]
     assert e.u32(L + 0x54) == 3 and struct.unpack_from("<II", e.at(L + 0x18, 8)) == (T["ev_none"], T["ev_none"]) and e.u32(L + 0x24) == T["key_screen"][0]
-    assert e.u32(L + 0x64) == T["dsq_setting"] and struct.unpack_from("<H", e.at(L + 0x2C + 2 * T["col"], 2))[0] == 1, "the leaf is shown in its column"
+    assert e.u32(L + 0x64) == T["dsq_setting"] and struct.unpack_from("<H", e.at(L + 0x2C + 2 * T["col"], 2))[0] == (1 if T["dsq_shown"] else 0), \
+        "the leaf is shown in its column (FX2) / hidden there (A7C II)"
+    assert m0.get("dsq_shown_in_stock") in ((True, "0x1") if T["dsq_shown"] else (False, "0x0"))
     ev = T["ev_leaf"]
     assert struct.unpack_from("<II", e.at(ev + 0x18, 8)) == (T["ev_on"], T["ev_off"]) and struct.unpack_from("<H", e.at(ev + 0x2C + 2 * T["col"], 2))[0] == 0, \
         "the donor events' leaf (Viewfinder Magnifi.) must be hidden in this column"
+    k = T["calls"]
     g = [(x.mnemonic, x.op_str) for x in e.dis(T["funcs"]["sony_get"], 14)]
     assert g[5][0] == "bl" and g[6][0] == "bl" and g[7] == ("ldr", "w20, [x0]") and g[13] == ("ret", ""), g
-    assert int(g[6][1].lstrip("#"), 16) == 0x2BF4768 and int(g[5][1].lstrip("#"), 16) == 0x31A6C80
+    assert int(g[6][1].lstrip("#"), 16) == k["dsq_word"] and int(g[5][1].lstrip("#"), 16) == k["lock_ctor"]
     c = [(x.mnemonic, x.op_str) for x in e.dis(T["funcs"]["sony_commit"], 16)]
-    assert c[4] == ("bl", "#0x1ead284") and c[5] == ("mov", "w20, w0") and c[8] == ("mov", "w1, w20") and c[15] == ("ret", ""), c
+    assert c[4] == ("bl", "#%#x" % k["value_of"]) and c[5] == ("mov", "w20, w0") and c[8] == ("mov", "w1, w20") and c[15] == ("ret", ""), c
+    assert c[10] == ("bl", "#%#x" % k["sony_apply"]), c
     sm = [(x.mnemonic, x.op_str) for x in e.dis(T["funcs"]["system_mode"], 5)]
-    assert sm[1] == ("mov", "x1, #0xcf70") and sm[4] == ("ret", "")
+    assert sm[1] == ("mov", "x1, #%#x" % k["sm_offset"]) and sm[4] == ("ret", "")
     vd = [(x.mnemonic, x.op_str) for x in e.dis(T["funcs"]["vdf_layout"], 16)]
-    assert vd[6] == ("mov", "w1, #0x21") and vd[10] == ("bl", "#0x3888d34") and vd[15][0] == "b", vd
+    assert vd[6] == ("mov", "w1, #0x21") and vd[10] == ("bl", "#%#x" % k["vdf_detail"]) and vd[15][0] == "b", vd
     # libObj: sys_getInstance returns impl + 8 when impl is set; the text maker (the A7 IV's code, relinked)
     li = [(x.mnemonic, x.op_str) for x in P.lib.dis(T["libobj"]["inst"], 7)]
     assert li[0][0] == "adrp" and li[1][0] == "ldr" and li[2] == ("cmp", "x0, #0") and li[5] == ("csel", "x0, x0, xzr, ne") and li[6] == ("ret", "")
@@ -324,6 +402,12 @@ def descriptors():
     return out
 
 
+def straddles():
+    """The first frame table's entry 5 across two 64-byte lines (FX2) or in one (A7C II)."""
+    ln = {name: line_of(first) for name, first, nw, g in P.T["lines"]}
+    return ln["ST0"] != ln["ST0b"]
+
+
 def s16_image():
     """cpapp with the screen step's words (lcd32dsq_fx2_v1: line A 0, the movie entries at the 3:2 state, its de-squeeze words)."""
     img = bytearray(P.cp)
@@ -379,20 +463,58 @@ def check_layout_call():
     the stack words (fit, flag, output) as layout() passes them. One layout for every picture; two conditions of 0x73518c are not resolved."""
     cpd = P.T["cp"]
     md = C.Cs(C.CS_ARCH_ARM, C.CS_MODE_THUMB)
-    code = list(md.disasm(P.cp[cpd["layout"] + 0x2B0 - B:cpd["layout"] + 0x2F4 - B], cpd["layout"] + 0x2B0))
+    w0, w1 = cpd["layout_window"]                                 # FX2 +0x2b0..+0x2f4, A7C II +0x29e..+0x2e6 (the fit call to the ratio call)
+    code = list(md.disasm(P.cp[cpd["layout"] + w0 - B:cpd["layout"] + w1 - B], cpd["layout"] + w0))
     seq = [(i.address, i.mnemonic, i.op_str) for i in code]
     want = [("bl", "#%#x" % cpd["fit"]), ("bl", "#%#x" % cpd["on_check"]), ("bl", "#%#x" % cpd["calculator"]), ("bl", "#%#x" % cpd["ratio"])]
     got = [(m, o) for _, m, o in seq if m == "bl"]
     assert [g for g in got if g in want] == want, got
     assert ("strd", "r5, r6, [sp]") in [(m, o) for _, m, o in seq] and ("str", "r0, [sp, #8]") in [(m, o) for _, m, o in seq]
+    assert [(i.mnemonic, i.op_str) for i in md.disasm(P.cp[cpd["layout"] - B:cpd["layout"] + 2 - B], cpd["layout"])] == [("push", "{r4, r5, r6, r7, lr}")]
     oc = [(i.mnemonic, i.op_str) for i in md.disasm(P.cp[cpd["on_check"] - B:cpd["on_check"] + 0x98 - B], cpd["on_check"])]
-    assert ("ldr.w", "r1, [r0, #0x798]") in oc and ("ldrb", "r2, [r0, #1]") in oc
+    assert all(r in oc for r in cpd["on_check_reads"]), oc
     return {"layout": hex(cpd["layout"]), "fit": hex(cpd["fit"]), "on_check": hex(cpd["on_check"]), "calculator": hex(cpd["calculator"]),
-            "ratio": hex(cpd["ratio"]), "note": "0x73518c returns 1 (calculator instead of the ratio function) when Sony's De-Squeeze record "
-            "(object slot 0x798: byte 0 the code nonzero, byte 1 == 1) says on, unless the picture record's tag 0x17 byte is set, and only when "
-            "the word at 0x11e1b0c + 4 (0x737cb6) or object slot 0x480 is nonzero. What those two are (possibly the movie state) is not "
-            "resolved, so whether Sony's de-squeeze also takes over on stills is not known; the picture code is not tested. The block "
-            "turns Sony's setting Off at every choice, in movie and on stills"}
+            "ratio": hex(cpd["ratio"]), "note": NOTES[P.name]["layout"]}
+
+
+def check_cycle(desc):
+    """A7C II: the C2 key cycle (build/build_lcdcycle_c2.py LINES, modding/designs/<cycle>.json) writes lines A, B and T0-T2 too. Every one
+    of its candidates must be a candidate of the block's line of that name (same first word), each of its states one state of the block's,
+    and none of its guards a word the block writes (nor the other way round). Returns what the design records."""
+    if not P.T.get("cycle"):
+        return None
+    import build_lcdcycle_c2 as CY
+    assert CY.BUILD == P.name
+    cd = json.loads((ROOT / ("modding/designs/%s.json" % P.T["cycle"])).read_text(encoding="utf8"))
+    by = {d[0]: d for d in desc}
+    ours = {name: {line + 4 * (base + i) for i in range(len(cs[0]))} for name, line, base, g, cs in desc}
+    writes = set().union(*ours.values())
+    guards_of = {name: {line + 4 * (base + o) for o, v in g} for name, line, base, g, cs in desc}
+    their_writes = set()
+    for name, addr, guards, cands, stock in CY.LINES:
+        line, base = line_of(addr), (addr & 0x3F) // 4
+        assert by[name][1] == line and by[name][2] == base, name
+        assert all(tuple(c) in [tuple(x) for x in by[name][4]] for c in cands), name
+        assert not {addr + 4 * g for g in guards} & writes, (name, "a guard of the cycle is a word the block writes")
+        their_writes |= {addr + 4 * i for i in range(len(cands[0]))}
+    assert not their_writes - writes and not set().union(*guards_of.values()) & their_writes
+    states = []
+    cand = candidates()
+    for i in range(len(CY.LINES[1][3])):                          # the cycle's states: A, B, T0..T2 candidate i
+        ks = [k for k in range(N) if all(tuple(cand[name][k]) == tuple(c[i]) for name, _, _, c, _ in CY.LINES)]
+        assert len(ks) == 1, (i, ks)
+        states.append(ks[0])
+    names = [k for k in cd["states"]]
+    assert len(names) == len(states)
+    for nm, k in zip(names, states):
+        st = cd["states"][nm]
+        assert int(st[0], 16) == cand["A"][k][0] and [int(x, 16) for x in st[1:]] == list(cand["B"][k]), nm
+        assert tuple(cd["frame_rectangles"][nm]) == frame_rects()[k], nm
+    return {"design": P.T["cycle"], "states": {nm: {"block_state": k, "name": NAMES[k]} for nm, k in zip(names, states)},
+            "lines": [n for n, *_ in CY.LINES],
+            "note": "the cycle's words are the block's own candidates (its states are block states %s); none of the cycle's guards is a word the "
+                    "block writes and none of the block's guards a word the cycle writes; the block's get reads a cycle press, a press steps on from "
+                    "a menu choice the cycle knows" % states}
 
 
 def geometry():
@@ -502,19 +624,26 @@ def write_pool_h(words, rows, lab):
            "static const u32 G_MKTEXT[8] = { %s };" % hx(struct.unpack("<8I", lib.at(T["libobj"]["mktext"], 32))),
            "static const u32 G_SGET[8] = { %s };" % hx(g_sget),
            "static const u32 G_SCOMMIT[8] = { %s };" % hx(g_scom)]
-    POOL_H.write_text("\n".join(out) + "\n", encoding="ascii", newline="\n")
+    (ROOT / T["pool_h"]).write_text("\n".join(out) + "\n", encoding="ascii", newline="\n")
     assert names.index("SS") + 3 == names.index("SJ") and names.index("ST0") == names.index("SJ") + 1
 
 
 def compile_block():
+    """menu.c with the build's pool: the FX2's pool.h next to it; any other build's pool file as pool.h beside a temporary copy of menu.c
+    (menu.c includes "pool.h" from its own folder), so the FX2's pool.h is never replaced by another build's."""
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
+        src = SRC
+        if ROOT / P.T["pool_h"] != POOL_H:
+            src = td / "menu.c"
+            src.write_bytes(SRC.read_bytes())
+            (td / "pool.h").write_bytes((ROOT / P.T["pool_h"]).read_bytes())
         (td / "link.ld").write_text("ENTRY(dsq_get)\nSECTIONS {\n  . = 0;\n  .text : { *(.text.0hdr) *(.text*) *(.rodata*) }\n"
                                     "  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.data*) *(.bss*) *(.got*) }\n}\n", encoding="ascii")
         elf, obj = td / "menu.elf", td / "menu.o"
         cflags = ["-target", "aarch64-linux-gnu", "-Oz", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fPIE", "-fno-plt",
                   "-ffixed-x18", "-mgeneral-regs-only", "-fno-asynchronous-unwind-tables", "-ffunction-sections", "-Wall", "-Wextra", "-Werror"]
-        subprocess.run(ZIG + ["cc"] + cflags + ["-c", str(SRC), "-o", str(obj)], check=True)
+        subprocess.run(ZIG + ["cc"] + cflags + ["-c", str(src), "-o", str(obj)], check=True)
         subprocess.run(ZIG + ["cc", "-target", "aarch64-linux-gnu", "-nostdlib", "-static", "-Wl,-T," + str(td / "link.ld")] + [str(obj), "-o", str(elf)],
                        check=True)
         from elftools.elf.elffile import ELFFile
@@ -540,7 +669,7 @@ def menu_sites():
     rows = {a: bytearray(e.at(P.row[a], T["row_bytes"])) for a in ALIASES}
     for k, a in enumerate(ALIASES):
         r = rows[a]
-        assert struct.unpack_from("<ii", r, 0) == (a, a) and struct.unpack_from("<H", r, 0x20 + 2 * T["col"])[0] == 1, a
+        assert struct.unpack_from("<ii", r, 0) == (a, a) and struct.unpack_from("<H", r, 0x20 + 2 * T["col"])[0] == (1 if T["dsq_shown"] else 0), a
         assert set(o - P.row[a] for o in e.rel if P.row[a] <= o < P.row[a] + T["row_bytes"]) == {0x58, 0x98}, a
         assert struct.unpack_from("<Q", r, 0xA0)[0] == 0
     assert [struct.unpack_from("<II", rows[a], 0x60) for a in T["rows"]] == [(0, T["dsq_setting"]), (1, T["dsq_setting"]), (2, T["dsq_setting"])]
@@ -551,6 +680,8 @@ def menu_sites():
             (T["donors"][0], 0x10, struct.pack("<I", T["text"]["2.39:1"]), "help -> '2.39:1'")]
     plan += [(a, 0x60, struct.pack("<II", 3 + i, T["dsq_setting"]), "value %d -> %d, setting %#x -> %#x" % (
         struct.unpack_from("<I", rows[a], 0x60)[0], 3 + i, T["donor_setting"], T["dsq_setting"])) for i, a in enumerate(T["donors"])]
+    if not T["dsq_shown"]:                                          # A7C II: Sony's item hidden in this column; its rows and the donors too
+        plan += [(a, 0x20 + 2 * T["col"], struct.pack("<H", 1), "column-%d flag 0 -> 1 (shown)" % T["col"]) for a in ALIASES]
     row_sites = []
     for a, off, new, note in plan:
         va = P.row[a] + off
@@ -579,6 +710,13 @@ def menu_sites():
          "note": "leaf %d +0x24, the screen a key opens: %#x -> %#x (Sony's key selector, shooting layer)" % (T["leaf_number"], *T["key_screen"])},
         {"binary": "appFw.so", "kind": "M-leaf-data", "file_off": hex(L + 0x54 - D), "va": hex(L + 0x54), "old": e.at(L + 0x54, 4).hex(),
          "new": struct.pack("<I", N).hex(), "segment": DS_SEG, "code": False, "note": "leaf %d +0x54 the row count 3 -> %d (written last)" % (T["leaf_number"], N)}]
+    if not T["dsq_shown"]:
+        fo = L + 0x2C + 2 * T["col"]
+        assert e.at(fo, 2) == b"\0\0"
+        leaf_sites.insert(2, {"binary": "appFw.so", "kind": "M-desc", "file_off": hex(fo - D), "va": hex(fo), "old": e.at(fo, 2).hex(),
+                              "new": struct.pack("<H", 1).hex(), "segment": DS_SEG, "code": False,
+                              "note": "leaf %d +%#x its column-%d flag 0 -> 1 (Sony's De-Squeeze Display is hidden on this body; shown, before the "
+                                      "count)" % (T["leaf_number"], fo - L, T["col"])})
     ck = T["ck"]
     like = e.at(ck["like"] + 4 + 14 * T["col"], 14)
     assert e.u32(ck["table"]) == ck["tabs"] and e.u32(ck["group"]) == ck["menu_group"] and e.u32(ck["count"]) == ck["count0"]
@@ -591,7 +729,7 @@ def menu_sites():
                           ck["item"] + 4 + 14 * T["col"], like),
                          ("the group's item count %d -> %d (written last)" % (ck["count0"], ck["count0"] + 1), ck["count"], struct.pack("<I", ck["count0"] + 1))):
         old = e.at(a, len(new))
-        assert old != new
+        assert old != new and e.off(a) == a
         ckey_sites.append({"binary": "appFw.so", "kind": "M-ckey", "file_off": hex(a), "va": hex(a), "old": old.hex(), "new": new.hex(),
                            "segment": S0_SEG, "code": False, "note": "custom-key table Display Option group: " + name})
     ptrs = [(L + k, T["stock_cb"][k], role) for k, role in ((0x58, "rows"), (0x78, "getter"), (0x80, "setter"), (0x88, "commit"), (0xA8, "availability"))]
@@ -965,7 +1103,7 @@ def tests(image, sym):
          e.words("A") == (3,) and e.words("B") == (0x0E14F04F, 0x2033BF08) and e.entries() == [(0, 99, 640, 282)] * 3)
     case("commit in playback (system mode 4): refused, nothing read, Sony's setting not touched",
          (lambda e: e.call(E["commit"], ALIASES[1]) == 0 and e.n("alloc") == 0 and not e.n("sony_get") and e.data()[6] == 4)(Emu(image, state=0, sysmode=4, native=1)))
-    for a in (3168, 3172, 1550, 1557, 0):
+    for a in (T["rows"][0] - 1, T["rows"][-1] + 1, min(T["donors"]) - 1, max(T["donors"]) + 1, 0):     # FX2: 3168, 3172, 1550, 1557, 0
         e = Emu(image, state=0, sysmode=2, native=1)
         case("commit(%d) on stills, not one of ours: refused (0), nothing read, Sony's setting not touched" % a,
              e.call(E["commit"], a) == 0 and e.n("alloc") == 0 and not e.n("sony_get"))
@@ -1029,9 +1167,14 @@ def tests(image, sym):
     # the frame entries straddling two lines (ST0 / ST0b) and the shared lines (B and SK; ST0b and T0)
     e = Emu(image, state=0, sysmode=2)
     e.call(E["commit"], ALIASES[6])
-    case("stills 3:2 -> 1.5V: the first table's entry 5, which straddles two 64-byte lines, holds (107, 0, 426, 480) in both halves; B's "
-         "line also holds SK, T0's line ST0b: each written without undoing the other",
-         e.st_entries() == [R[6]] * 3 and e.still() == 6 and e.picture() == 6 and e.entries() == [R[6]] * 3 and e.rest_same())
+    if straddles():
+        text = ("stills 3:2 -> 1.5V: the first table's entry 5, which straddles two 64-byte lines, holds (107, 0, 426, 480) in both halves; B's "
+                "line also holds SK, T0's line ST0b: each written without undoing the other")
+    else:
+        text = ("stills 3:2 -> 1.5V: the first table's entry 5 (two one-word descriptors in one 64-byte line on this build) holds (107, 0, 426, "
+                "480); line A's line also holds SF and B's line SK: each written without undoing the other")
+        assert ln("A") == ln("SF") and ln("B") == ln("SK") and ln("ST0") == ln("ST0b")
+    case(text, e.st_entries() == [R[6]] * 3 and e.still() == 6 and e.picture() == 6 and e.entries() == [R[6]] * 3 and e.rest_same())
     # Sony's own De-Squeeze Display
     for mode, mname in ((3, "movie"), (2, "stills")):
         e = Emu(image, state=0, sysmode=mode, native=1)
@@ -1108,6 +1251,7 @@ def main():
     check_image()
     lay = check_layout_call()
     desc = descriptors()
+    cyc = check_cycle(desc)
     geo = geometry()
     words, rows = pool(desc)
     lab = labels()
@@ -1154,7 +1298,9 @@ def main():
                          "words_per_candidate": [[hex(w) for w in c] for c in cs]} for name, line, base, g, cs in desc},
         "lines_note": "A movie fit word (S16's site: 0 = the 3:2 state), B the ratio function's conditional constants (moveq form), T0-T2 the movie "
                       "frame entries 8 (S16's sites; candidate %d = the stock 16:9 entry), SS/SF/SK/SJ the stills lines, ST0+ST0b/ST1/ST2 the stills "
-                      "frame entries 5 (the first table's entry straddles two 64-byte lines: two descriptors of one word)" % N,
+                      "frame entries 5 (%s)" % (N, "the first table's entry straddles two 64-byte lines: two descriptors of one word" if straddles() else
+                                               "the first table's entry is two descriptors of one word, as on the FX2 where it straddles two "
+                                               "64-byte lines; here both are in one line"),
         "coprocessor_layout": lay,
         "aliases": ALIASES,
         "labels": [{"option": a, "text": s} for r, t, h, s, a in lab],
@@ -1162,18 +1308,17 @@ def main():
                              "off_alias": T["off_alias"],
                              "how": "the block's commit, in movie or stills and for one of the nine aliases only: checks the first 8 code words of Sony's "
                                     "getter and commit, calls the getter (lock, the model's De-Squeeze word, unlock); when nonzero calls Sony's commit with "
-                                    "the alias of Sony's Off row (value_of(alias) = 0, then Sony's own apply 0x29e3cf4: the setting and the coprocessor "
+                                    "the alias of Sony's Off row (value_of(alias) = 0, then Sony's own apply %#x: the setting and the coprocessor "
                                     "command, as when Off is chosen in Sony's own menu), then the getter again; then our lines. Data page word 6 records "
-                                    "the step (0 already Off, 1 turned Off, 2 code not as expected, 3 still on, 4 refused), word 7 counts turn-offs",
-                             "why": "with Sony's De-Squeeze on, cpapp's layout 0x1fa42c takes the de-squeeze calculator 0x1fa0c0 instead of the ratio "
-                                    "function 0x1fa328 our lines are in (0x73518c; in movie, where the feature is Sony's; on stills not known: see coprocessor_layout)"},
+                                    "the step (0 already Off, 1 turned Off, 2 code not as expected, 3 still on, 4 refused), word 7 counts turn-offs"
+                                    % T["calls"]["sony_apply"],
+                             "why": NOTES[P.name]["why"]},
         "goes_with": ["the default open-gate steps incl. the screen step S16 %s (line A and the movie frame entries in the 3:2 state: the block's "
-                      "movie lines need it; without it the movie lines are refused, the stills lines still work)" % T["screen_step"],
-                      "not with %s (A16: Sony's own 1.3x at 2.25:1); the block turns Sony's De-Squeeze Off at every choice" % ", ".join(T["exclusive_with"])],
+                      "movie lines need it; without it the movie lines are refused, the stills lines still work)" % T["screen_step"]]
+                     + NOTES[P.name]["goes_with"],
         "apply_order": ["first segment: the custom-key item (data index, key types) and its count (last)", "tree values", "block",
                         "pointers: leaf rows, get/set/commit/availability, the six donor conditions, the nine inhibit functions",
-                        "data segment: the row sites (text, value + setting), the label slots (the file's ids, unchanged), the leaf events "
-                        "+0x18/+0x1c, key screen +0x24, then the count +0x54 (last)"],
+                        NOTES[P.name]["data_order"]],
         "put_back_order": "the data segment first (the label slots back to the file's ids), the pointers last to first, the tree values last to first, "
                           "the first segment last to first (the custom-key count first); the block stays mapped. The coprocessor words the block wrote "
                           "(movie and stills) stay until a menu choice of 3:2 or a cold boot: choose 3:2 before putting the screen step S16 back "
@@ -1182,7 +1327,8 @@ def main():
         "label_slots": label_slots,
         "pointers": pointers,
         "trees": trees,
-        "block": {"source": "build/dsqmenu_pp/menu.c + pool.h", "bytes": len(image), "code_bytes": len(code), "rows_off": rows_off,
+        "block": {"source": "build/dsqmenu_pp/menu.c + %s" % ("pool.h" if ROOT / T["pool_h"] == POOL_H else T["pool_h"].split("/")[-1] + " (as pool.h)"),
+                  "bytes": len(image), "code_bytes": len(code), "rows_off": rows_off,
                   "row_bytes": T["row_bytes"], "magic": hex(T["magic"]), "header": {"base_off": 8, "data_off": 16, "entries_off": 24, "cond_off": 48},
                   "entries": {k: sym["dsq_" + k] for k in ("avail", "get", "set", "commit", "cond")},
                   "data_page": {"bytes": 0x1000, "words": ["staged", "gets", "commits", "last state", "label state", "first label's id", "native step",
@@ -1190,10 +1336,12 @@ def main():
                   "pool_words": len(words), "descriptors": len(rows), "sha256": hashlib.sha256(image).hexdigest(), "image": image.hex()},
         "rows_array_note": "the nine rows in the block are the file's rows with the row sites applied; their function pointers (+0x58, +0x98) hold "
                            "the file's bytes (unrelocated). Sony's menu code reads only +0x00, +0x04 and +0x60 of the leaf's array (menu machine, "
-                           "evidence/fx2/dsqmenu_fx2_v1_menu_emu.json); the labels go into the rows the option index points at",
+                           "%s); the labels go into the rows the option index points at" % T["menu_evidence"],
         "status": "built and emulated (block: build/build_dsqmenu_pp.py; menu: build/emu_dsq_menu_c2.py design:%s; helper: CT6 levels 36/37/38, "
                   "helper_pp/emu_pb_pp.py); not run on a camera" % T["design"],
     }
+    if cyc:
+        design["with_cycle"] = cyc
     (ROOT / ("modding/designs/%s.json" % T["design"])).write_text(json.dumps(design, indent=1) + "\n", encoding="utf8", newline="\n")
     ev = ROOT / T["evidence"]
     ev.parent.mkdir(parents=True, exist_ok=True)

@@ -171,9 +171,10 @@ SETTING_FX2, SETTING_C2 = 0x18F62E8, 0x1A533B4
 SIZE_C2_TO_FX2 = 0x18F60F8 - 0x1A531C8
 
 
-def og57cp():
+def og57cp(name="og57cp_fx2_v3", src="og57cp_c2_v3", size=(5760, 3840), a7iv="og57cp_v3 (works on the A7 IV: F906, the real 5760x3840 file)", goes_with=None):
+    """2026-12-01: name / src / size / a7iv / goes_with are the arguments of the 6.9K output size, ogan69cp_fx2_v1 (`ogan69cp` on the command line):
+    the same design with the size word 6912x2880 (a 24.9 MB plane in the same 30.8 MB units). The defaults make og57cp_fx2_v3 as before."""
     import emu_dmm_server as E
-    name, src = "og57cp_fx2_v3", "og57cp_c2_v3"
     md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB)
     # the split rule: the A7C II's instructions, loading the FX2's setting
     rule = [(i.address, i.mnemonic, i.op_str) for i in md.disasm(IMG[0x509E52 - B:0x509E6C - B], 0x509E52)]
@@ -263,7 +264,7 @@ def og57cp():
         guards.append({"ram_address": hex(fa), "bytes": b2.hex(), "note": note + f" [A7C II {a0:#x}]"})
     sa = [int(x["ram_address"], 16) for x in sites]
     assert len(set(sa)) == len(sa) == 5 and all(v % 4 == 0 for v in sa)
-    assert sites[0]["ram_address"] == hex(SETTING_FX2) and sites[-1]["ram_address"] == "0x18f60f8" and sites[-1]["new"] == struct.pack("<HH", 5760, 3840).hex()
+    assert sites[0]["ram_address"] == hex(SETTING_FX2) and sites[-1]["ram_address"] == "0x18f60f8" and sites[-1]["new"] == struct.pack("<HH", *size).hex()
     for g in guards:
         ga, gn = int(g["ram_address"], 16), len(g["bytes"]) // 2
         assert not any(ga < v + 4 and v < ga + gn for v in sa), "a guard overlaps a site"
@@ -284,11 +285,11 @@ def og57cp():
     assert all(v != "refused" for v in beside.values()), beside
     res = {"design": name, "build": BUILD, "camera": "ILME-FX2 (FX2), firmware 1.01",
            "title": c2["title"].replace(" (A7C II 2.01 port)", "") + " (FX2 1.01 port)", "kind": "ram_words", "artifact": c2["artifact"],
-           "emulated_image_sha256": SHA, "generated_by": "build/build_ram_words_fx2.py og57cp",
-           "ported_from": {"design": src, "build": "a7c2_201", "a7iv": "og57cp_v3 (works on the A7 IV: F906, the real 5760x3840 file)"},
+           "emulated_image_sha256": SHA, "generated_by": "build/build_ram_words_fx2.py " + ("og57cp" if name == "og57cp_fx2_v3" else "ogan69cp"),
+           "ported_from": {"design": src, "build": "a7c2_201", "a7iv": a7iv},
            "status": "addresses from the FX2's own code and its emulated tables; the setting's neighbours read on FX2 cameras; never written on an FX2",
            "table": "unit-count setting 0x18f62e8 (split rule 0x509e5a), the memory manager's id rows 0x24b94a0, the movie size table 0x18f60b0",
-           "summary": dict(c2["summary"], goes_with=["dmmwb4688_fx2_v1", "og57n_fx2_v1 (PAL: og57n880_fx2_v1)", "ogfile57r300m1_fx2_v4"]),
+           "summary": dict(c2["summary"], goes_with=goes_with or ["dmmwb4688_fx2_v1", "og57n_fx2_v1 (PAL: og57n880_fx2_v1)", "ogfile57r300m1_fx2_v4"]),
            "sites": sites, "guards": guards,
            "checked_in_the_firmware_allocator": {"tool": "build/emu_dmm_server.py --build fx2_101", "open_0x43f": o["extents"], "then_open": beside},
            "checked_against": ["the FX2 split rule 0x509e5a: the A7C II's 0x4c0e1c.. bytes, table {1, 2, 4}",
@@ -305,6 +306,10 @@ def og57cp():
 if __name__ == "__main__":
     if sys.argv[1:] == ["og57cp"]:
         og57cp()
+        raise SystemExit
+    if sys.argv[1:] == ["ogan69cp"]:             # 2026-12-01: the 6.9K state's output size (after build/build_ram_words_c2.py made ogan69cp_c2_v1)
+        og57cp("ogan69cp_fx2_v1", "ogan69cp_c2_v1", (6912, 2880), "ogan69cp_v1 (works on the A7 IV: F908, the 6912x2880 file)",
+               ["dmmwb4688_fx2_v1", "ogan7008_fx2_v1 (PAL: ogan7008_880_fx2_v1)", "ogfile69r300m1_fx2_v4"])
         raise SystemExit
     main()
     fehold()

@@ -409,3 +409,15 @@ Every stop prints a reason and "Nothing was sent" or what was sent. Please send 
 - `PORT_NOTES.md`: how the A7 IV kit maps onto the FX2, what was checked and how, and what is not known.
 
 Built on [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) (vendored under `windows/tools/third_party`, MIT licence).
+
+## New in kit 1.1 (2026-12-01): more modes, codecs and the 3:2 viewfinder as options
+
+Everything below is in the desktop window, in the phone app and as launchers. Contributors' work that was already in the repository (open gate beyond 5.7K, HEVC at 25p, the viewfinder step) now has launchers and options; the 6.9K state and HEVC S-I are new.
+
+- **Open gate beyond 5.7K, PAL only** (pull request 18; each size ran on a PAL FX2, 2026-11-28): `open_gate_5760x4224_pal`, `open_gate_6144x3968_pal`, `open_gate_6144x4096_pal`, `open_gate_6528x4224_pal`, `open_gate_6528x4288_pal` and their put backs. XAVC S 4K 25p; from 6144x4096 up record 100M 4:2:0 8-bit. Do not change the file format or the frame rate while applied.
+- **HEVC at 25p, PAL** (pull request 19; ran on a PAL FX2): `open_gate_hevc25_pal` (the two code words alone, stock picture), `open_gate_5760x3840_hevc_pal` (5.7K plus HEVC), or `--hevc25` on `og2560`, `og57`, `og5760x4224`, `og6144x3968` and `og69`. The 3840x2560 + HEVC combination has not run.
+- **6.9K, 6912 x 2880 (2.4:1)**: the A7 IV's anamorphic-native state, the whole 3:2 sensor squeezed vertically (rows reduced 1.6 times), for 1.6x anamorphic lenses. `open_gate_6912x2880`, `open_gate_6912x2880_pal`, `open_gate_putback_6912x2880` (form `og69`; `--no-meta` gives the classic encoder step that recorded on an A7 IV). **Not yet run on an FX2.**
+- **XAVC S-I 4K recorded as HEVC, I pictures only**: `open_gate_3840x2560_si_hevc_test`, `open_gate_5760x3840_si_hevc_test` and put backs (`--si-hevc` on `og2560si` / `og57si`). The A7 IV's 5.7K one ran (24p). **Not yet run on an FX2.**
+- **Viewfinder at 3:2** (pull request 23, ran on a PAL FX2): `--evf32` after the screen step (E16; E17 puts it back). Not together with the De-Squeeze Display menu.
+
+**30p is not set up.** Please report what ran, with the camera_private folders.

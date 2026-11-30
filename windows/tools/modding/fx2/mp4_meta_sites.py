@@ -89,6 +89,15 @@ SHIFTED["zve1_202"] = -0x1AE04
 # A7 IV is there instruction for instruction but two log line numbers of the stsd entry (`mov w2`); all nine size sites found by 32 bytes of the
 # A7 IV's context, unique, the same instructions. Checked by build/emu_mp4_meta.py --build a7r5_400.
 SHIFTED["a7r5_400"] = -0x15C
+# A7CR 2.01 (ILCE-7CR, 2026-11-29, modding/A7CR_PORT_ENCODER.md): libmpr.so is the A7C II 2.01's (the same 3,528,576 bytes but 77: three 32-bit
+# constants at 0x95c08..0x9647c and the build time), so the writer is the A7C II's, at the A7C II's offsets: the A7 IV's moved by -0x390c. All nine
+# size sites hold the A7 IV's instructions there (check()). Checked by build/emu_mp4_meta.py --build a7cr_201.
+SHIFTED["a7cr_201"] = -0x390C
+# ZV-E10 II 1.02 (ZV-E10M2, 2026-11-30, modding/ZVE10M2_PORT_ENCODER.md): libmpr.so is the ZV-E1's compile; the writer is the ZV-E1's moved by
+# -0xa6fc, the A7 IV's by -0x25500 (track config 0x1fd618, stsd entry 0x1febcc, PROF entry 0x2008b8: 362 / 374 / 384 of the ZV-E1's first 384 words
+# the same, the others relocated page offsets and branch targets). All nine size sites hold the A7 IV's instructions there (check()). Checked by
+# build/emu_mp4_meta.py --build zve10m2_102.
+SHIFTED["zve10m2_102"] = -0x25500
 
 
 # A6700 2.00 (2026-11-26, modding/A6700_PORT_ENCODER.md): the same writer source in another compile (libmpr.so 3,180,832 bytes). Track config
@@ -104,6 +113,23 @@ A6700 = {"size": {"avc_h": (0x1EC1B8, 5, ("mov", "w5, #0x870"), "MP4 track heigh
          "profile": [(0x1EF400, 0, ("ldrh", "w0, [x1, #0x2a]"), "PROF profile id 0x1ef3d4, AVC: width read -> the constant 3840 (the UHD ids)"),
                      (0x1EF828, 0, ("ldrh", "w0, [x1, #0x2a]"), "PROF profile id 0x1ef3d4, HEVC chroma code 2: width read -> the constant 3840"),
                      (0x1EF874, 0, ("ldrh", "w0, [x1, #0x2a]"), "PROF profile id 0x1ef3d4, HEVC chroma code 1: width read -> the constant 3840")]}
+
+
+# A9 III 4.00 (ILCE-9M3, 2026-11-30, modding/A9M3_PORT_ENCODER.md): the A6700's compile of the writer (libmpr.so 3,528,696 bytes). The stsd entry
+# set-up 0x22120c, the PROF video entry 0x222d80, its profile id 0x222724 and pixel aspect 0x222d04 are the A6700's 0x1ed6e0 / 0x1efa30 / 0x1ef3d4 /
+# 0x1ef9b4 whole bodies (normalised: branch targets and page offsets aside); the track config 0x21fcb8 is the A6700's 0x1ec14c but its jump-table
+# bound (`cmp w2, #0xb` -> `#0xc`: one case more); tkhd 0x2230d0 is the A7 IV's 0x226108 whole. All nine size sites hold the A6700's instruction, and
+# the 32 bytes around it, at the same place in each function (work/a9m3_port_enc/probe3.py). The 3840x2560 file uses the two heights; the other seven
+# are listed for a 5760x3840 file as on the A6700 (no A9 III design uses them). Checked by emu_mp4_meta.py --build a9m3_400.
+A9M3 = {"size": {"avc_h": (0x21FD24, 5, ("mov", "w5, #0x870"), "MP4 track height, XAVC S 4K and XAVC S-I 4K (AVC, combs 0, 2, 9)"),
+                 "avc_w": (0x21FD28, 6, ("mov", "w6, #0xf00"), "MP4 track width, XAVC S 4K and XAVC S-I 4K (AVC, combs 0, 2, 9)"),
+                 "hevc_h": (0x21FE54, 5, ("mov", "w5, #0x870"), "MP4 track height, XAVC HS 4K (HEVC, combs 5, 7)"),
+                 "hevc_w": (0x21FE58, 6, ("mov", "w6, #0xf00"), "MP4 track width, XAVC HS 4K (HEVC, combs 5, 7)")},
+        "width": [(0x2212B8, 1, ("mov", "w1, #0x1e00"), "stsd entry set-up 0x22120c: its 7680 compare -> 5760, so a 5760-wide entry is built (else it returns 2)"),
+                  (0x222D50, 0, ("mov", "w0, #0x1e00"), "PROF pixel aspect 0x222d04: its 7680 compare -> 5760 (1:1), else it returns 3")],
+        "profile": [(0x222750, 0, ("ldrh", "w0, [x1, #0x2a]"), "PROF profile id 0x222724, AVC: width read -> the constant 3840 (the UHD ids)"),
+                    (0x222B78, 0, ("ldrh", "w0, [x1, #0x2a]"), "PROF profile id 0x222724, HEVC chroma code 2: width read -> the constant 3840"),
+                    (0x222BC4, 0, ("ldrh", "w0, [x1, #0x2a]"), "PROF profile id 0x222724, HEVC chroma code 1: width read -> the constant 3840")]}
 
 
 # FX30 6.01 (2026-11-28, the FX30's 5.7K step): all nine size sites of its writer (the FX3's relinked body 0x2c higher, see OTHER_BUILDS), read by
@@ -142,14 +168,16 @@ def sites_full(width, height, build):
     return sorted(out)
 
 
-def sites_a6700(width, height):
+def sites_a6700(width, height, table=None):
+    """The A6700's sites, or (table=A9M3, 2026-11-30) the A9 III's: the same compile of the writer, the same registers."""
+    t = A6700 if table is None else table
     assert (width, height) in ((3840, 2560), (5760, 3840)), "the open-gate files of the A6700 kit"
-    s = A6700["size"]
+    s = t["size"]
     out = [(s[k][0], MOVZ_W(s[k][1], height), s[k][2], s[k][3] + f": 2160 -> {height}") for k in ("avc_h", "hevc_h")]
     if width != 3840:
         out += [(s[k][0], MOVZ_W(s[k][1], width), s[k][2], s[k][3] + f": 3840 -> {width}") for k in ("avc_w", "hevc_w")]
-        out += [(a, MOVZ_W(rd, width), d, why) for a, rd, d, why in A6700["width"]]
-        out += [(a, MOVZ_W(rd, 3840), d, why) for a, rd, d, why in A6700["profile"]]
+        out += [(a, MOVZ_W(rd, width), d, why) for a, rd, d, why in t["width"]]
+        out += [(a, MOVZ_W(rd, 3840), d, why) for a, rd, d, why in t["profile"]]
     return sorted(out)
 
 
@@ -157,6 +185,8 @@ def sites(width, height, build="a7iv_602"):
     """[(address, new 4 bytes, expected (mnemonic, operands) of the stock instruction, note)] for a file of width x height."""
     if build == "a6700_200":
         return sites_a6700(width, height)
+    if build == "a9m3_400":                               # 2026-11-30: the A6700's compile, at the A9 III's addresses
+        return sites_a6700(width, height, A9M3)
     if build in FULL:
         return sites_full(width, height, build)
     if build in SHIFTED:
@@ -167,7 +197,8 @@ def sites(width, height, build="a7iv_602"):
         return sorted((s[k][0], MOVZ_W(6, height), s[k][1], s[k][2] + f": 2160 -> {height}") for k in ("avc_h", "hevc_h"))
     # 4672x3120: the native Super 35 file (build/build_og_s35.py, 2026-11-26); the same sites as 5760x3840 with other immediates (not run in emu_mp4_meta.py)
     # 4224x2816: the A7S III's whole-sensor file (build/build_og_s3_native.py, 2026-11-28); the same nine sites with other immediates
-    assert (width, height) in ((3840, 2560), (5760, 3840), (4672, 3120), (4224, 2816)), "the open-gate files of this project"
+    # 6912x2880 (2026-12-01, the anamorphic-native 2.4:1 file of F908, its upgraded encoder step ogfile69r300m1_v4): the same nine sites with other immediates
+    assert (width, height) in ((3840, 2560), (5760, 3840), (4672, 3120), (4224, 2816), (6912, 2880)), "the open-gate files of this project"
     out = [(SIZE_SITES[k][0], MOVZ_W(6, height), SIZE_SITES[k][1], SIZE_SITES[k][2] + f": 2160 -> {height}") for k in ("avc_h", "hevc_h")]
     if width != 3840:
         out += [(SIZE_SITES[k][0], MOVZ_W(7, width), SIZE_SITES[k][1], SIZE_SITES[k][2] + f": 3840 -> {width}") for k in ("avc_w", "hevc_w")]

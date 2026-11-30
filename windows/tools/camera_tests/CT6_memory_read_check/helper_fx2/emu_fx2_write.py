@@ -648,7 +648,8 @@ def main():
                                  + b"%x-%x ---p %08x fc:8f 55354                          /usr/lib/libmpr.so\n" % (LM_AT + lspan, LM_AT + lspan + 0x10000, lspan)
                                  + b"7f8b936000-7f8b991000 r-xp 00000000 fc:8f 55344                          /usr/lib/libsencore.so\n")
     sts = {}
-    for dn in ("ogfile2560_hs_s_fx2_v2", "ogfile2560_hs_s_fx2_v1", "ogfile57r300m1_fx2_v4", "ogfile57r300m1_fx2_v3", "ogfilesi2560_fx2_v1", "ogfilesi57_fx2_v1"):
+    for dn in ("ogfile2560_hs_s_fx2_v2", "ogfile2560_hs_s_fx2_v1", "ogfile57r300m1_fx2_v4", "ogfile57r300m1_fx2_v3", "ogfilesi2560_fx2_v1", "ogfilesi57_fx2_v1",
+               "ogfilesih2560p1_fx2_v1", "ogfilesih57p1_fx2_v1"):
         fl = design(dn)
         sts[dn] = {"av-cam.bin": [], "libmpr.so": []}
         for p in fl["patches"]:
@@ -730,6 +731,42 @@ def main():
         ok(not r.bad and a == base_av and m == base_lm and "DONE" in t, f"{back}: the S-I sites stock again, the HS/S step still applied, byte for byte")
         r, t, a, m = mp(back[0] + "19", bytes(want_av), bytes(want_lm))
         ok(not r.bad and not r.pwrites and not r.map_writes, f"{si} again: no write")
+    # ---- 2026-12-01 (fork F2): the HEVC S-I steps O19/O20 (3840x2560, on top of L19) and R19/R20 (5760x3840, on top of K19), each in the place of the AVC S-I step of its size
+    for si, base_name, base_av, base_lm, other, label in (("O19", V2, av2, lm2, ("I19", SI4), "O19 (ogfilesih2560p1_fx2_v1) on top of L19"),
+                                                           ("R19", V4, av4, lm4, ("G19", SI57), "R19 (ogfilesih57p1_fx2_v1) on top of K19")):
+        dn = "ogfilesih2560p1_fx2_v1" if si == "O19" else "ogfilesih57p1_fx2_v1"
+        want_av, want_lm = bytearray(base_av), bytearray(base_lm)
+        for o, old_b, new_b in sts[dn]["av-cam.bin"]:
+            want_av[o:o + len(new_b)] = new_b
+        for o, old_b, new_b in sts[dn]["libmpr.so"]:
+            want_lm[o:o + len(new_b)] = new_b
+        r, t, a, m = mp(si, base_av, base_lm)
+        ok(not r.bad and a == bytes(want_av) and m == bytes(want_lm) and "DONE" in t,
+           f"{label}: its {len(sts[dn]['av-cam.bin'])} + {len(sts[dn]['libmpr.so'])} sites new, the HS/S step's sites untouched")
+        back = si[0] + "20"
+        r, t, a, m = mp(back, bytes(want_av), bytes(want_lm))
+        ok(not r.bad and a == base_av and m == base_lm and "DONE" in t, f"{back}: the HEVC S-I sites stock again, the HS/S step still applied, byte for byte")
+        r, t, a, m = mp(si, bytes(want_av), bytes(want_lm))
+        ok(not r.bad and not r.pwrites and not r.map_writes, f"{si} again: no write")
+        r, t, a, m = mp(si, av, lm0)
+        s_av, s_lm = applied(av, dn, "av-cam.bin"), applied(lm0, dn, "libmpr.so")
+        ok(not r.bad and "DONE" in t and a == s_av and m == s_lm, f"{si} on a stock camera (the HS/S step not applied): only its own sites are written, as I19 / G19 do (the sites are disjoint)")
+        r, t, a, m = mp(si, base_av, base_lm, pwrite_lost=[sts[dn]["libmpr.so"][0][0]])
+        ok(not r.bad and a == base_av and m == base_lm and "NOT DONE" in t, f"{si} with a libmpr.so write lost: everything put back")
+        r, t, a, m = mp(si, base_av, base_lm, stale=[sts[dn]["av-cam.bin"][3][0]])
+        ok(not r.bad and a == base_av and m == base_lm and "NOT DONE" in t, f"{si} with the kernel's view not following a write: everything put back")
+        # refused while the AVC S-I step of the same size is applied (comb row 9's raster is a site of both), and the other way round
+        oav, olm = bytearray(base_av), bytearray(base_lm)
+        for o, old_b, new_b in sts[other[1]]["av-cam.bin"]:
+            oav[o:o + len(new_b)] = new_b
+        for o, old_b, new_b in sts[other[1]]["libmpr.so"]:
+            olm[o:o + len(new_b)] = new_b
+        r, t, a, m = mp(si, bytes(oav), bytes(olm))
+        ok(not r.bad and "!! " in t and "nothing is written" in t and "DONE" not in t and a == bytes(oav) and m == bytes(olm) and not r.pwrites and not r.map_writes,
+           f"{si} with {other[0]} applied: refused, nothing is written (they share comb row 9)")
+        r, t, a, m = mp(other[0], bytes(want_av), bytes(want_lm))
+        ok(not r.bad and "!! " in t and "nothing is written" in t and "DONE" not in t and a == bytes(want_av) and m == bytes(want_lm) and not r.pwrites and not r.map_writes,
+           f"{other[0]} with {si} applied: refused, nothing is written")
     r, t, a, m = mp("L20", bytes(applied(applied(av, V2, "av-cam.bin"), SI4, "av-cam.bin")), applied(applied(lm0, V2, "libmpr.so"), SI4, "libmpr.so"))
     ok(not r.bad and "DONE" in t and a == applied(av, SI4, "av-cam.bin") and m == applied(lm0, SI4, "libmpr.so"),
        "L20 with I19 still applied: L20 puts back only its own sites (the putback runs I20 first)")

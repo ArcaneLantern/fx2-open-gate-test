@@ -1,0 +1,8 @@
+#!/bin/bash
+# FX2 (firmware 1.01): OPEN GATE BEYOND 5.7K FOR A PAL-SET FX2, 6144 x 3968 (pixel aspect 0.969; stock 30.8 MB output units) (a contributor's pull request 18; ran on a PAL FX2, 2026-11-28): raw write buffer, the PAL sensor step, output size, encoder side with the MP4 headers, rear screen. XAVC S 4K 25p, 140M 4:2:2 10-bit; 300 Mbps in the file: a V90 SD card or CFexpress Type A. SteadyShot Off for a first run. PAL only. Do not change the file format or the frame rate while it is applied. Start from a cold boot on STILL.
+# WRITES into the camera's memory (not firmware, not settings). A cold boot (battery out for 10 seconds) returns it to stock. The power switch alone does NOT on the FX2: it keeps the encoder step (a mixed state not to record in).
+cd "$(dirname "$0")" || exit 1
+VERSION="1.1"
+printf '\033]0;%s\007' "FX2 open gate open_gate_6144x3968_pal - kit $VERSION"
+echo "==== FX2 open gate open_gate_6144x3968_pal, kit $VERSION: fx2_apply.py 3a9c5015fe59, De-Squeeze menu (--dsq-menu) dsqmenu_fx2_v1 e8737c57dc2a ===="
+exec "$PWD/run.sh" apply og6144x3968 "$@"

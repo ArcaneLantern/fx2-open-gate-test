@@ -140,6 +140,7 @@ ID_ROWS = (0x24B94A0, 0x24B94A0 + 0xAD8)
 KEY_LISTS = (0x24BB4A0, 0x24BB4A0 + 0x1000)
 WORD_REGIONS = {"outsz2560_fx2_v1": ((SIZE_TABLE,), ()), "fehold_fx2_v1": ((FEHOLD_SITE,), FEHOLD_GUARDS),
                 "og57cp_fx2_v3": ((SIZE_TABLE, SETTING, ID_ROWS), ((0x18F62E0, 0x18F62F0), KEY_LISTS))}
+WORD_REGIONS["ogan69cp_fx2_v1"] = WORD_REGIONS["og57cp_fx2_v3"]      # 2026-12-01: the 6.9K output size = og57cp_fx2_v3's sites with another size word
 LCD_REGIONS = HERE / "lcd_regions_fx2.json"         # written from the screen design's builder (site regions, guard-only regions)
 
 
@@ -196,6 +197,17 @@ def mp_header(name):
     for x in d["descriptors"]:
         o = DESC + x["descriptor"] * DSIZE + 0x28
         assert struct.unpack_from("<I", av, o)[0] == x["profile_key"]
+        if x.get("key_changed"):
+            # 2026-12-01 (build_ogfile_sih.py, the HEVC S-I designs; as gen_expected.py --mp): the descriptor's key is one of the design's sites, so it
+            # cannot be a guard. Guarded instead: the descriptor's request fields (+0x04 .. +0x13: input rate, rate code, +0x0c, quality class), which say
+            # it is the row the design means, and the key word (+0x20) of the profile row the new key names, which says that row is the one it rewrites.
+            r = DESC + x["descriptor"] * DSIZE + 0x04
+            g_av.append((r, av[r:r + 16]))
+            pk = [b + k * 0x100 + 0x20 for b, n in OB["profiles"] for k in range(n) if struct.unpack_from("<I", av, b + k * 0x100 + 0x20)[0] == x["new_profile_key"]]
+            assert len(pk) == 1, (x["new_profile_key"], pk)
+            if all(a != pk[0] for a, _ in g_av):
+                g_av.append((pk[0], av[pk[0]:pk[0] + 4]))
+            continue
         g_av.append((o, av[o:o + 4]))
     g_lm = [(0, lm[:16])]
     for off, _, old, new in tabs["libmpr.so"]:
@@ -262,5 +274,14 @@ if __name__ == "__main__":
     for n in ("ogfile2560_hs_s_fx2_v2", "ogfile2560_hs_s_fx2_v1",
               # 2026-11-27 (GitHub issue 7): the 5.7K encoder side (the A7 IV's ogfile57r300m1_v4, and v3 without the MP4 size for --no-meta)
               # and the XAVC S-I 4K steps on top of the 3840x2560 and 5760x3840 states
-              "ogfile57r300m1_fx2_v4", "ogfile57r300m1_fx2_v3", "ogfilesi2560_fx2_v1", "ogfilesi57_fx2_v1"):
+              "ogfile57r300m1_fx2_v4", "ogfile57r300m1_fx2_v3", "ogfilesi2560_fx2_v1", "ogfilesi57_fx2_v1",
+              # 2026-12-01 (fork F2, modding/OGSI_PORT.md): XAVC S-I 4K recorded as HEVC, I pictures only (R19/R20 at 5760x3840, O19/O20 at 3840x2560)
+              "ogfilesih57p1_fx2_v1", "ogfilesih2560p1_fx2_v1"):
+        print("mp header", n, mp_header(n))
+    # 2026-12-01: the 6.9K state (6912x2880, 2.4:1; the A7 IV's F908) on the FX2: steps C5/C6 (NTSC sensor), CP5/CP6 (PAL sensor), C16/C17 (output size),
+    # C19/C20 (encoder, 300 Mbps / M = 1 / headers), CF19/CF20 (the classic encoder step, the A7 IV's ogfile69_v1 on the FX2's tables); modding/OG69K_PORT.md
+    for n in ("ogan7008_fx2_v1", "ogan7008_880_fx2_v1"):
+        print("sites header", n, sites_header(n))
+    print("words header ogan69cp_fx2_v1", words_header("ogan69cp_fx2_v1"))
+    for n in ("ogfile69r300m1_fx2_v4", "ogfile69_fx2_v1"):
         print("mp header", n, mp_header(n))

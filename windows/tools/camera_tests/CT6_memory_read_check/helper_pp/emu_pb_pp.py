@@ -14,6 +14,9 @@ Each case compares the whole result file with expected() and the model's memory 
 
   C:\Python313\python.exe -B -P camera_tests\CT6_memory_read_check\helper_pp\emu_pb_pp.py dsqmenu_fx2_v1
       (the libraries ..\helper_fx2\libJit_fx2_U36.so, U37.so, U38.so); writes evidence/fx2/dsqmenu_fx2_v1_helper_emu.json
+  ... dsqmenu_c2_v1   (2026-11-29, A7C II 2.01: ..\helper_c2\libJit_c2_level36_dsqmenu_c2_v1.so, 37, 38; appFw.so at 0x7f424e9000 as the A7C
+      II testers' /proc/self/maps showed it in every session, evidence/a7c2/tester_2026-11-29_sessions; option->group map 0x7602f70, 5424
+      keys; event map 0x7603030, 576 pairs); writes evidence/a7c2/dsqmenu_c2_v1_helper_emu.json
 """
 import bisect
 import copy
@@ -33,10 +36,15 @@ import build_dsqmenu_pp as BP  # noqa: E402
 E = EP.E
 PAGE = 0x1000
 APP_BASE = 0x7F50220000                       # an FX2 tester's /proc/self/maps, 2026-11-25 (evidence/fx2/tester_2026-11-25)
+# per build: appFw.so's load address, its mappings' ends (r-xp end, RELRO start, RELRO end, rw-p end, from the base) and inode as a tester's
+# /proc/self/maps showed them, the evidence folder
+MAPS = {"fx2_101": dict(base=APP_BASE, layout=(0x4F5B000, 0x4F6B000, 0x5B90000, 0x645C000), inode=14410, evidence="fx2"),
+        "a7c2_201": dict(base=0x7F424E9000, layout=(0x51A7000, 0x51B7000, 0x5BC1000, 0x5F64000), inode=112442, evidence="a7c2")}
 NODES = 0x00600000
 x = EP.x
 STOCK, TARGET, OTHER = EP.STOCK, EP.TARGET, EP.OTHER
-LIBS = {"dsqmenu_fx2_v1": ("fx2_101", HERE.parent / "helper_fx2" / "libJit_fx2_U%d.so")}
+LIBS = {"dsqmenu_fx2_v1": ("fx2_101", HERE.parent / "helper_fx2" / "libJit_fx2_U%d.so"),
+        "dsqmenu_c2_v1": ("a7c2_201", HERE.parent / "helper_c2" / "libJit_c2_level%d_dsqmenu_c2_v1.so")}
 _APP = {}
 
 
@@ -59,7 +67,9 @@ def app_parts(build):
     return _APP[build]
 
 
-def app_model(mem, build, base=APP_BASE):
+def app_model(mem, build, base=None):
+    base = MAPS[build]["base"] if base is None else base
+    inode = MAPS[build]["inode"]
     A = app_parts(build)
     lib, seg0, seg1, ro, rel = A["lib"], A["seg0"], A["seg1"], A["rel_off"], A["rel"]
     up = lambda v: (v + 0xFFF) & ~0xFFF
@@ -68,7 +78,7 @@ def app_model(mem, build, base=APP_BASE):
     file_end, mem_end = v1 + fsz, up(v1 + msz)
     relro_end = up(A["relro"][3] + A["relro"][5])
     rw_end = up(file_end)
-    assert (end0, v1 & ~0xFFF, relro_end, rw_end) == (0x4F5B000, 0x4F6B000, 0x5B90000, 0x645C000), "not the layout the FX2 tester's maps showed"
+    assert (end0, v1 & ~0xFFF, relro_end, rw_end) == MAPS[build]["layout"], "not the layout the tester's maps showed"
 
     def src(p):
         va = p - base
@@ -86,15 +96,16 @@ def app_model(mem, build, base=APP_BASE):
             k += 1
         return bytes(b)
     path = "/usr/lib/appFw.so"
-    mem.add(base, base + end0, "r-xp", 0, path, src, 14410)
-    mem.add(base + end0, base + (v1 & ~0xFFF), "---p", end0, path, None, 14410)
-    mem.add(base + (v1 & ~0xFFF), base + relro_end, "r--p", f1 & ~0xFFF, path, src, 14410)
-    mem.add(base + relro_end, base + rw_end, "rw-p", relro_end - (v1 - f1), path, src, 14410)
+    mem.add(base, base + end0, "r-xp", 0, path, src, inode)
+    mem.add(base + end0, base + (v1 & ~0xFFF), "---p", end0, path, None, inode)
+    mem.add(base + (v1 & ~0xFFF), base + relro_end, "r--p", f1 & ~0xFFF, path, src, inode)
+    mem.add(base + relro_end, base + rw_end, "rw-p", relro_end - (v1 - f1), path, src, inode)
     mem.add(base + rw_end, base + mem_end, "rw-p", 0, "", src)
 
 
-def tree_model(mem, build, container, drop=(), values=None, base=APP_BASE):
+def tree_model(mem, build, container, drop=(), values=None, base=None):
     """A balanced std::map / multimap at the container from Sony's own start-up array (equal keys kept in order)."""
+    base = MAPS[build]["base"] if base is None else base
     T = BP.BUILDS[build]
     arr, n = {T["group_container"]: (T["group_array"], T["options"]), T["event_container"]: (T["event_array"], T["event_pairs"])}[container]
     area = NODES + (0 if container == T["group_container"] else 0x80000)
@@ -173,7 +184,7 @@ def main(design=None):
     files = E.tree()
     files["/proc/self/mem"] = b""
     dirs = {"/tmp_wbshd", "/sys/module/liro/parameters", "/proc/driver/pcie"}
-    lo = APP_BASE
+    lo = MAPS[build]["base"]
     labels = [e for e in H["ds"] if e["kind"] == 2]
     sites1 = [e for e in H["s0"] + H["ds"] if e["kind"] == 1]
 
@@ -230,7 +241,7 @@ def main(design=None):
           % (lo, len(H["s0"]), len(H["ds"]), len(labels), len(H["ptr"]), len(H["trees"]), len(H["block"])))
     ok(sites_hold(stock, "stock"), "the model's stock memory holds every site's stock bytes (pointers = load base + their targets, tree values %s)"
        % [t["old"] for t in H["trees"]])
-    ok(all(lo + e["off"] >= lo + 0x4F6B000 and stock.region(lo + e["off"])[2] == "r--p" for e in H["ds"]),
+    ok(all(lo + e["off"] >= lo + MAPS[build]["layout"][1] and stock.region(lo + e["off"])[2] == "r--p" for e in H["ds"]),
        "every data entry (rows, label slots, leaf) is in the RELRO mapping r--p")
 
     # 1. a stock camera
@@ -335,7 +346,7 @@ def main(design=None):
     refused("a pointer holds another value (the setter)", m, b" OTHER\n")
     pc = next(p for p, d in zip(H["ptr"], D["pointers"]) if d["role"] == "condition")
     m = copy.deepcopy(stock)
-    m.write(lo + pc["va"], struct.pack("<Q", lo + 0x1F31ABC))
+    m.write(lo + pc["va"], struct.pack("<Q", lo + T["stock_cb"][0x70]))           # another function (FX2 0x1f31abc)
     refused("a borrowed row's condition already points at another function", m, b" OTHER\n")
     m = copy.deepcopy(applied)
     b = struct.unpack("<Q", m.read(lo + H["ptr"][0]["va"], 8))[0] - H["ptr"][0]["new"]
@@ -395,7 +406,7 @@ def main(design=None):
     ok(not r.writes and len(r.calls) == 1 and not r.pwrites_pb and not r.mmaps, "with a result already present it opens nothing else and writes nothing")
     r = EP.PbRun(libs[37], 37, files, dirs - {"/tmp_wbshd"}, copy.deepcopy(stock)).go()
     ok(not r.writes and len(r.calls) == 1 and not r.pwrites_pb, "without the RAM disk folder it does nothing")
-    out = MAP / ("evidence/fx2/%s_helper_emu.json" % design)
+    out = MAP / ("evidence/%s/%s_helper_emu.json" % (MAPS[build]["evidence"], design))
     out.write_text(json.dumps({"generated_by": "camera_tests/CT6_memory_read_check/helper_pp/emu_pb_pp.py", "design": design,
                                "libraries": {L: {"sha256": __import__("hashlib").sha256(libs[L]).hexdigest(), "bytes": len(libs[L])} for L in libs},
                                "appfw_base": hex(lo), "checks": results}, indent=1) + "\n", encoding="utf8", newline="\n")

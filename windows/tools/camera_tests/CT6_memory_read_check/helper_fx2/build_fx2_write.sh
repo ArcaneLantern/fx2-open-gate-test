@@ -85,6 +85,14 @@ for L in 19 20; do
   "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfilesi57_fx2_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_G$L.so"
 done
 "${CC[@]}" -DLEVEL=19 '-DMP_H="expected_mp_ogfile57r300m1_fx2_v3.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_M19.so"
+# 2026-12-01 (fork F2, modding/OGSI_PORT.md): XAVC S-I 4K recorded as HEVC, I pictures only (the A7 IV's ogfilesih57p1_v1, F1017, ported by
+# build/build_ogfile_sih.py --build fx2_101): R19/R20 = ogfilesih57p1_fx2_v1 at 5760x3840 (after K19, in G19's place), O19/O20 = ogfilesih2560p1_fx2_v1 at
+# 3840x2560 (after L19, in I19's place). Letters R and O: C = the 6.9K state, E = the repo's viewfinder step, W = the loader.
+for L in 19 20; do
+  "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfilesih57p1_fx2_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_R$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfilesih2560p1_fx2_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_O$L.so"
+done
+for N in R19 R20 O19 O20; do echo "$(sha256sum "$H/libJit_fx2_$N.so" | cut -d' ' -f1) $(stat -c %s "$H/libJit_fx2_$N.so") $N (HEVC S-I)"; done
 # Pull request 18 of the public repo (a contributor's, merged 2026-11-29): open gate beyond 5.7K on PAL (../og_beyond57k/README.md). One letter per
 # size: V 5760x4224, X 6144x3968, Z 6144x4096, T 6528x4224, D 6528x4288; 5/6 sensor side (mode 0x880), 16/17 output words, 19/20 encoder side.
 # The headers are the contributor's (og_beyond57k/make_og_headers.py). The pinned libraries were built from the readcheck.c of the repo's commit
@@ -98,6 +106,22 @@ for spec in "V og4224n880 og4224cp ogfile4224" "X og6144n880 og6144cp ogfile6144
   for L in 16 17; do "${CC[@]}" -DLEVEL=$L "-DWORDS_H=\"expected_words_$3_fx2_v1.h\"" readcheck.c "$SEN" -o "$H/libJit_fx2_$1$L.so"; done
   for L in 19 20; do "${CC[@]}" -DLEVEL=$L "-DMP_H=\"expected_mp_$4_fx2_v1.h\"" -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_$1$L.so"; done
 done
+# 2026-12-01: the 6.9K state (6912x2880, 2.4:1, the A7 IV's anamorphic-native F908) on the FX2 (modding/OG69K_PORT.md). Letter C: C5/C6 = ogan7008_fx2_v1
+# (sensor side, mode 0x8c0, NTSC), CP5/CP6 = ogan7008_880_fx2_v1 (mode 0x880, PAL), C16/C17 = ogan69cp_fx2_v1 (output size 6912x2880), C19/C20 =
+# ogfile69r300m1_fx2_v4 (encoder side: 300 Mbps on the 100M settings, M = 1, HEVC edit list 0, MP4 headers 6912x2880), CF19/CF20 = ogfile69_fx2_v1
+# (the classic step: the A7 IV's ogfile69_v1 on the FX2's tables, no 300 Mbps, M = 3, headers 3840x2160). The key's number is the library's level.
+for L in 5 6; do
+  "${CC[@]}" -DLEVEL=$L '-DSITES_H="expected_sites_ogan7008_fx2_v1.h"' '-DDESIGN_LABEL="ogan7008_fx2_v1"' -DIMAGER=0x1750860UL -DCTRL_DRVPARAM=0x6acU -DREC=0x170U \
+    readcheck.c "$SEN" -o "$H/libJit_fx2_C$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DSITES_H="expected_sites_ogan7008_880_fx2_v1.h"' '-DDESIGN_LABEL="ogan7008_880_fx2_v1"' -DIMAGER=0x1750860UL -DCTRL_DRVPARAM=0x6acU -DREC=0x170U \
+    readcheck.c "$SEN" -o "$H/libJit_fx2_CP$L.so"
+done
+for L in 16 17; do "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_ogan69cp_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_C$L.so"; done
+for L in 19 20; do
+  "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfile69r300m1_fx2_v4.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_C$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfile69_fx2_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_CF$L.so"
+done
+for N in C5 C6 CP5 CP6 C16 C17 C19 C20 CF19 CF20; do echo "$(sha256sum "$H/libJit_fx2_$N.so" | cut -d' ' -f1) $(stat -c %s "$H/libJit_fx2_$N.so") $N (6.9K)"; done
 cd "$H"
 # Pull request 19 of the public repo (merged 2026-11-29): HEVC at 25p on PAL (../hevc25p.md). rdhevc.c / s25hevc.c include fx2read.c (built
 # with FX2READ_NO_CTOR) and change one instruction of appFw.so's code; -DHS_MODE=1 applies, 0 puts back. They rebuild byte for byte (2026-11-29).

@@ -9,6 +9,11 @@
   python fx2_apply.py putback-2560 | putback-hold  [--dry-run]         (put back og2560 / test7 without a cold boot)
   python fx2_apply.py og57 | putback-57  [--dry-run]                    (2026-11-27: the 5760x3840 state, 300 Mbps; GitHub issue 7)
   python fx2_apply.py og2560si | og57si | putback-2560si | putback-57si (the same with XAVC S-I 4K as well)
+  python fx2_apply.py og5760x4224 | og6144x3968 | og6144x4096 | og6528x4224 | og6528x4288 (+ putback-<size>)   PAL ONLY (a contributor's pull
+  request 18, ran on a PAL FX2 on 2026-11-28; 2026-12-01: forms of this kit): open gate beyond 5.7K
+  python fx2_apply.py hevc25 | putback-hevc25   PAL ONLY (pull request 19, ran on a PAL FX2): XAVC S 4K 25p 4:2:2 10-bit records HEVC (two code
+  words of appFw.so), and --hevc25 adds those two steps to og2560, og57, their S-I forms, og5760x4224 and og6144x3968 (and takes them back first
+  in their put backs)
   add --pal or --ntsc to any of these but screen / screen-putback / test1 (fifth kit, 2026-11-27): which sensor-side steps to use. Without
   either, the newest saved check says it (fx2read_v5 reads it from the camera's records), or the script asks.
   add --dsq-menu to a form with the screen step (apply, screen, squeeze, og2560, og57, og2560si, og57si) for the De-Squeeze Display menu
@@ -141,7 +146,49 @@ STEPS = {"apply": ("L13", "L5", "L16", "L19"), "putback": ("L20", "L17", "L6", "
          # A7 IV at 24p, F1014): issue 7 found S-I stopping REC at once with the 4K patch, because no S-I step was in it
          "og2560si": ("L13", "H5", "L16", "L19", "I19", "S16"), "og57si": ("L13", "K5", "K16", "K19", "G19", "S16"),
          "putback-2560si": ("S17", "I20", "L20", "L17", "H6", "L14"), "putback-57si": ("S17", "G20", "K20", "K17", "K6", "L14")}
-TESTS = ("test1", "test2", "test3", "test4", "squeeze", "test5", "test6", "og2560", "test7", "og57", "og2560si", "og57si")
+# 2026-12-01 (the owner: "port the additional open gate modes and framerates from the FX2 repo ... add them all as options into the GUI launchers
+# and Android apps"): the FX2 repo's pull requests 18 and 19 (a contributor's, each ran on a PAL FX2 1.01 on 2026-11-28; in the map since
+# 2026-11-29 as fx2_batch.py plans) as forms of this kit, so that the desktop window and the app offer them.
+#   open gate beyond 5.7K, PAL ONLY (og_beyond57k/README.md): five sizes, each L13 + sensor + output + encoder + S16 (letters V / X / Z / T / D)
+#   HEVC at 25p on PAL (hevc25p.md): rdD + s25D change two words of appFw.so's code so that XAVC S 4K 4:2:2 10-bit records HEVC. The form
+#   hevc25 is those two steps alone (ran: stock 3840x2160, 25p); --hevc25 adds them to a state with a 4:2:2 10-bit encoder step (og57 ran).
+BEYOND = {"og5760x4224": "V", "og6144x3968": "X", "og6144x4096": "Z", "og6528x4224": "T", "og6528x4288": "D"}
+for _form, _letter in BEYOND.items():
+    STEPS[_form] = ("L13", _letter + "5", _letter + "16", _letter + "19", "S16")
+    STEPS["putback-" + _form[2:]] = ("S17", _letter + "20", _letter + "17", _letter + "6", "L14")
+STEPS["hevc25"] = ("rdD", "s25D")                  # only the two code words of appFw.so
+STEPS["putback-hevc25"] = ("s25E", "rdE")
+# 2026-12-01 (the owner: "add the 6.9K 2.4x vertical from the a7iv i was privately testing to all 3"): the whole 3:2 sensor area squeezed vertically into
+# 6912x2880 (2.4:1), the A7 IV's anamorphic-native state (F908; modding/OG69K_PORT.md): C5 sensor (PAL: CP5), C16 output size, C19 encoder (300 Mbps, I and P
+# only, headers 6912x2880; --no-meta: CF19, the classic step that recorded on the A7 IV), S16. NOT YET RUN ON AN FX2.
+STEPS["og69"] = ("L13", "C5", "C16", "C19", "S16")
+STEPS["putback-69"] = ("S17", "C20", "C17", "C6", "L14")
+HEVC_STEPS, HEVC_PUTBACK = ("rdD", "s25D"), ("s25E", "rdE")
+PAL_ONLY_FORMS = tuple(BEYOND) + ("hevc25", "putback-hevc25") + tuple("putback-" + f[2:] for f in BEYOND)
+# the forms --hevc25 goes with: a state with an encoder step and the screen step, or its put back (4:2:0 8-bit sizes stay AVC: the word only
+# changes XAVC S 4K 4:2:2 10-bit)
+HEVC25_FORMS = ("og2560", "og57", "og5760x4224", "og6144x3968", "og69",
+                "putback-2560", "putback-57", "putback-5760x4224", "putback-6144x3968", "putback-69")
+# 2026-12-01: HEVC S-I (XAVC S-I 4K recorded as HEVC, I pictures only: the A7 IV's ogfilesih57p1_v1 ported, modding/OGSI_PORT.md): --si-hevc takes the place of the AVC
+# S-I encoder step in the S-I forms: O19 / O20 at 3840x2560 (ogfilesih2560p1_fx2_v1), R19 / R20 at 5760x3840 (ogfilesih57p1_fx2_v1). NOT YET RUN ON AN FX2.
+SI_HEVC = {"I19": "O19", "I20": "O20", "G19": "R19", "G20": "R20"}
+SI_HEVC_FORMS = ("og2560si", "og57si", "putback-2560si", "putback-57si")
+TESTS = ("test1", "test2", "test3", "test4", "squeeze", "test5", "test6", "og2560", "test7", "og57", "og2560si", "og57si") + tuple(BEYOND) + ("hevc25", "og69")
+SIZE_OF = {"og2560": "3840x2560", "og2560si": "3840x2560", "test7": "3840x2560", "og57": "5760x3840", "og57si": "5760x3840", "og69": "6912x2880",
+           "og5760x4224": "5760x4224", "og6144x3968": "6144x3968", "og6144x4096": "6144x4096", "og6528x4224": "6528x4224",
+           "og6528x4288": "6528x4288", "hevc25": "3840x2160"}
+NEWKIT = {
+    "og5760x4224": "open gate beyond 5.7K: 5760x4224 (pixel aspect 1.100). Each size ran on a PAL FX2 1.01 on 2026-11-28 (a contributor's pull request 18).",
+    "og6144x3968": "open gate beyond 5.7K: 6144x3968 (pixel aspect 0.969). Ran on a PAL FX2 1.01 on 2026-11-28 (pull request 18).",
+    "og6144x4096": "open gate beyond 5.7K: 6144x4096 (3:2, square pixels; output units 32.5 MB). Ran on a PAL FX2 1.01 on 2026-11-28 (pull request 18). "
+                   "Record XAVC S 4K 25p at 100M 4:2:0 8-bit from this size up.",
+    "og6528x4224": "open gate beyond 5.7K: 6528x4224 (output units 34.7 MB). Ran on a PAL FX2 1.01 on 2026-11-28 (pull request 18). "
+                   "Record XAVC S 4K 25p at 100M 4:2:0 8-bit.",
+    "og6528x4288": "open gate beyond 5.7K: 6528x4288, 28 MP, the largest that ran (output units 35.3 MB). Ran on a PAL FX2 1.01 on 2026-11-28 "
+                   "(pull request 18). Record XAVC S 4K 25p at 100M 4:2:0 8-bit.",
+    "hevc25": "HEVC at 25p: two instructions of the camera application's code change so that XAVC S 4K 25p 4:2:2 10-bit records HEVC (H.265) "
+              "on the camera's stock 3840x2160 picture. Ran on a PAL FX2 1.01 on 2026-11-28 (a contributor's pull request 19; hevc25p.md).",
+}
 FOURTH = {"test5": "the taller first-scaler picture (4336x2560) with the stock output size. Expected: what test 2 gives, a steady picture and squeezed 3840x2160 clips.",
           "test6": "test 5 plus the output size 3840x2560. A diagnostic step only: look at the screen, do NOT record (the encoder is still set for 2,160 rows).",
           "og2560": "the path to a true 3840x2560 file: raw write buffer, the sensor side with a 4336x2560 first scaler, output size, encoder side, rear screen. "
@@ -154,7 +201,7 @@ FOURTH = {"test5": "the taller first-scaler picture (4336x2560) with the stock o
           "og2560si": "og2560 plus XAVC S-I 4K (AVC intra 4:2:2 10-bit) at 3840x2560: one more encoder step on top of the HS/S one.",
           "og57si": "og57 plus XAVC S-I 4K at 5760x3840: one more encoder step on top of the 5.7K one."}
 # fifth kit (2026-11-27): the PAL sensor-side steps (mode 0x880) that take the NTSC ones' place with --pal; test1's band design has none
-PAL_STEPS = {"L5": "Q5", "L6": "Q6", "H5": "P5", "H6": "P6", "K5": "J5", "K6": "J6"}     # (5.7K: K -> J)
+PAL_STEPS = {"L5": "Q5", "L6": "Q6", "H5": "P5", "H6": "P6", "K5": "J5", "K6": "J6", "C5": "CP5", "C6": "CP6"}     # (5.7K: K -> J; 6.9K: C -> CP)
 NO_PAL = ("test1",)
 RUNNER = HERE / "fx2_run.py"
 LISTER = HERE.parent / "CT1_usb_first_contact" / "ct1_stage2_service.py"
@@ -227,6 +274,16 @@ def choose_family(a, live):
 
 def say(text=""):
     print(text, flush=True)
+
+
+def step_text(k):
+    """What a step does, in words: a write step's text, an app-code step's (fx2_batch.APP_CODE_WHAT), or the read-only check's."""
+    if k in fx2_run.WRITE_STEPS:
+        return fx2_run.WRITE_STEPS[k][2]
+    if k in fx2_run.APP_CODE_STEPS:
+        import fx2_batch
+        return fx2_batch.APP_CODE_WHAT[k]
+    return "the read-only check (fx2read): identity, every site stock or target, nothing written"
 
 
 def sessions():
@@ -410,6 +467,10 @@ def simulated_check(B):
     def helper(data):
         if fx2_run.WHICH == "check":
             return B.simulated_check(), "replayed"
+        if fx2_run.WHICH in fx2_run.APP_CODE_STEPS:        # as fx2_batch.simulate_batch: these steps print no identity section, only their header and verdict
+            name = "rdhevc" if fx2_run.WHICH.startswith("rd") else "s25hevc"
+            return (("fx2read fx2read_v5 %s apply for ILME-FX2 1.01; WRITES the camera application's RAM only (simulated)\n"
+                     "VERDICT READY (simulated)\n== done\n" % name).encode(), "replayed")
         return real(data)
     fx2_run.run_helper = helper
     try:
@@ -530,6 +591,15 @@ def main():
     ap.add_argument("--dsq-menu", action="store_true", help="one more step after the screen step S16: the De-Squeeze Display menu (MENU > Display Option, movie "
                                                             "and stills) with 3:2, 2:1, 2.25:1, 2.39:1, 2.55:1, 1.33V, 1.5V, 1.6V, 1.7V and a custom "
                                                             "key (dsqmenu_fx2_v1, U37); with a put back form: the menu's put back first (U38)")
+    ap.add_argument("--si-hevc", dest="si_hevc", action="store_true", help="with og2560si, og57si and their put backs: XAVC S-I 4K recorded as HEVC, I pictures only (all-intra "
+                                                                           "H.265), in place of the AVC S-I step (O19 / R19, ogfilesih*p1_fx2_v1; the A7 IV's 5.7K one "
+                                                                           "ran). NOT YET RUN ON AN FX2")
+    ap.add_argument("--evf32", action="store_true", help="one more step after the screen step S16 (E16, a contributor's pull request 23, ran on a PAL FX2): "
+                                                         "De-Squeeze Display 1.3x shows 1.5:1, so with 1.3x set the 4:3 viewfinder shows the whole 3:2 frame at "
+                                                         "its true shape; with a put back form: E17 first. Not with --dsq-menu")
+    ap.add_argument("--hevc25", action="store_true", help="PAL only: two more steps (rdD, s25D) that change two instructions of the camera application's code so "
+                                                          "that XAVC S 4K 25p 4:2:2 10-bit records HEVC (H.265) instead of AVC; with a put back form: their put "
+                                                          "back first (s25E, rdE). Goes with " + ", ".join(HEVC25_FORMS[:6]) + " and the put backs (hevc25p.md)")
     ap.add_argument("--selftest", action="store_true", help="each step's self-test on the simulated camera, then the whole plan as one simulated session; nothing is sent")
     ap.add_argument("--replug", action="store_true", help="the old way: each step in its own USB session, with an unplug and replug of the cable in between "
                                                           "(and the newest SAVED check must say READY). Without it every step goes in ONE USB session, "
@@ -543,8 +613,33 @@ def main():
     offline_mode = a.dry_run or a.selftest
     steps = STEPS[a.what]
     family = "NTSC"
-    by_family = any(k in PAL_STEPS for k in steps)   # steps picked for NTSC or PAL: the check in the connection must read the same family
-    if by_family:
+    if a.si_hevc:
+        if a.what not in SI_HEVC_FORMS:
+            raise SystemExit("--si-hevc goes with %s. Nothing was sent." % ", ".join(SI_HEVC_FORMS))
+        steps = tuple(SI_HEVC.get(k, k) for k in steps)
+    if a.hevc25 and a.what not in HEVC25_FORMS:
+        raise SystemExit("--hevc25 goes with %s. Nothing was sent." % ", ".join(HEVC25_FORMS))
+    pal_only = a.what in PAL_ONLY_FORMS or a.hevc25  # their sensor steps are mode 0x880's, or the HEVC words have no NTSC use (HS 4K is HEVC there)
+    by_family = any(k in PAL_STEPS for k in steps) or pal_only   # steps picked for NTSC or PAL: the check in the connection must read the same family
+    if pal_only:
+        if a.ntsc:
+            raise SystemExit("%s is PAL only (%s). Nothing was sent."
+                             % ("--hevc25" if a.hevc25 else a.what,
+                                "on NTSC XAVC HS 4K records HEVC already" if a.hevc25 or "hevc25" in a.what else
+                                "its sensor steps are records of mode 0x880, 25p; none exists for NTSC"))
+        known = last_family()
+        if known and known[1] != "PAL":
+            raise SystemExit("%s is PAL only, but the newest check (%s) reads this camera as %s. Set the camera's NTSC/PAL Selector to PAL, run "
+                             "check_readonly again, then apply. Nothing was sent." % ("--hevc25" if a.hevc25 else a.what, known[0], known[1]))
+        if not offline_mode and a.replug and a.what in ("apply", "screen") + TESTS:
+            chk = last_check()
+            if chk is None or not chk[1]:
+                raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first and get VERDICT READY (or leave out "
+                                 "--replug: the check then runs in the same session). Nothing was sent."
+                                 % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
+        family = "PAL"
+        steps = tuple(PAL_STEPS.get(k, k) for k in steps)
+    elif by_family:
         if not offline_mode and a.replug and a.what in ("apply", "screen") + TESTS:
             chk = last_check()                       # the READY rule comes before any question (the NTSC/PAL one below included)
             if chk is None or not chk[1]:
@@ -560,13 +655,26 @@ def main():
     MOVIE = MOVIE_BY[family]
     if a.no_screen and a.what not in ("apply", "putback"):
         raise SystemExit("--no-screen goes with apply or putback. Nothing was sent.")
-    if a.no_meta and a.what not in ("apply", "og2560", "og57", "og2560si", "og57si"):
-        raise SystemExit("--no-meta goes with apply, og2560, og57 and their S-I forms (L20 / K20 put back either encoder step). Nothing was sent.")
-    if a.no_meta:                                    # the encoder step without the MP4 header size: N19 for 4K, M19 for 5.7K
-        steps = tuple({"L19": "N19", "K19": "M19"}.get(k, k) for k in steps)
+    if a.no_meta and a.what not in ("apply", "og2560", "og57", "og2560si", "og57si", "og69", "putback-69"):
+        raise SystemExit("--no-meta goes with apply, og2560, og57, their S-I forms and og69 (L20 / K20 put back either encoder step; og69's put back needs --no-meta too "
+                         "when it was applied with it). Nothing was sent.")
+    if a.no_meta:                                    # the encoder step without the MP4 header size: N19 for 4K, M19 for 5.7K, CF19 (the classic step) for 6.9K
+        steps = tuple({"L19": "N19", "K19": "M19", "C19": "CF19", "C20": "CF20"}.get(k, k) for k in steps)
     with_screen = not a.no_screen
     if a.what in ("apply", "putback") and with_screen:
         steps = steps + STEPS["screen"] if a.what == "apply" else STEPS["screen-putback"] + steps
+    if a.evf32:                                      # the viewfinder at 3:2 (pull request 23): E16 right after S16, E17 right before S17
+        if a.dsq_menu:
+            raise SystemExit("--evf32 and --dsq-menu do not go together (E16 changes the 1.3x entry the menu replaces). Nothing was sent.")
+        if "S16" in steps:
+            steps = steps[:steps.index("S16") + 1] + ("E16",) + steps[steps.index("S16") + 1:]
+        elif "S17" in steps:
+            steps = ("E17",) + steps
+        else:
+            raise SystemExit("--evf32 goes with a form that has the screen step S16 (og2560, og57, their S-I forms, the beyond-5.7K sizes, squeeze, apply) "
+                             "or its put back S17. Nothing was sent.")
+    if a.hevc25 and not a.what.startswith("putback-hevc25"):   # the two code words of appFw.so: after the open-gate steps (og57hevc's order), put back first
+        steps = HEVC_PUTBACK + steps if a.what.startswith("putback") else steps + HEVC_STEPS
     if a.dsq_menu:                                   # the De-Squeeze Display menu: after S16, or its put back before S17
         if "S16" in steps:
             steps = steps + (DSQ_MENU,)
@@ -579,7 +687,7 @@ def main():
     applying = a.what in ("apply", "screen") + TESTS
     closing = a.what in ("apply", "screen") + TESTS
     for k in steps:                                  # every library must be the pinned one before anything starts
-        name, sha, _ = fx2_run.WRITE_STEPS[k]
+        name, sha = fx2_run.PINS[k][:2]              # (a write step's PINS entry is its file and SHA-256; so is an app-code step's)
         p = fx2_run.S3 / name
         if not p.is_file() or c.sha256(p.read_bytes()) != sha:
             raise SystemExit("%s is missing or is not the pinned build. Nothing was sent." % name)
@@ -588,8 +696,7 @@ def main():
                                          "each in its own USB session, with a replug in between (--replug)" if a.replug else
                                          "all in ONE USB session" + (", after the read-only check in the same session" if plan[0] == "check" else "")))
     for n, k in enumerate(plan, 1):
-        say("  %d. %s  %s  (library %s...)" % (n, k, fx2_run.WRITE_STEPS[k][2] if k in fx2_run.WRITE_STEPS else
-                                               "the read-only check (fx2read): identity, every site stock or target, nothing written", fx2_run.PINS[k][1][:16]))
+        say("  %d. %s  %s  (library %s...)" % (n, k, step_text(k), fx2_run.PINS[k][1][:16]))
     if closing and movie:
         say("  then one read-only session (dump) on MOVIE: the sensor's state and the panel type for the first FX2 results. Nothing is written in it.")
     if offline_mode:
@@ -600,7 +707,23 @@ def main():
                          "the check then runs in the same session). Nothing was sent." % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
     say()
     say("This WRITES into the running camera's memory (not its firmware, not its settings).")
-    if a.what in FOURTH:
+    if a.what in NEWKIT:                             # pull requests 18 / 19 (2026-12-01: forms of this kit)
+        say("This is %s (%s): %s" % (a.what, " + ".join(steps), NEWKIT[a.what]))
+        say("  Camera settings: NTSC/PAL Selector PAL, File Format XAVC S 4K, 25p, APS-C/Super 35 Off, S&Q off, SteadyShot Off for a first run.")
+        if a.what in BEYOND:
+            say("  Record Setting: 140M 4:2:2 10-bit at 5760x4224 and 6144x3968, 100M 4:2:0 8-bit from 6144x4096 up (4:2:2 was not tried there). 300 Mbps in the file:")
+            say("  use a V90 SD card or CFexpress Type A. Finish with a battery pull. Do not change the file format or the frame rate while it is applied")
+            say("  (with 6528x4224 applied, switching to XAVC HS 4K crashed the image processor: a restart to stock).")
+        else:
+            say("  Record Setting 140M 4:2:2 10-bit (HEVC 4K 25p 4:2:2 10-bit exists at 140M and 100M). While it is live every XAVC S 4K 4:2:2 10-bit recording is HEVC:")
+            say("  do not use XAVC S 4K 24p at 200M or 280M. Without a battery pull: the put back form (putback-hevc25).")
+    elif a.what == "og69":
+        say("This is og69 (%s): the 6.9K state, a 6912x2880 (2.4:1) file of the whole 3:2 sensor area squeezed vertically (rows reduced 1.6 times, every column)," % " + ".join(steps))
+        say("  for 1.6x anamorphic lenses: square pixels, no de-squeeze in post; with an ordinary lens the picture looks stretched sideways. The A7 IV's state (F908, XAVC HS 4K 24p)")
+        say("  ported. NOT YET RUN ON AN FX2 (the classic encoder step CF19, --no-meta, is the one that recorded on an A7 IV).")
+        say("  Camera settings: APS-C/Super 35 Off, S&Q off, File Format %s, %s. SteadyShot Off. 300 Mbps on the 100M+ settings: a V90 SD card or CFexpress Type A."
+            % (TARGET_FORMATS.get("og69", {}).get(family) or FORMATS[family].split(" (")[0], RATE[family]))
+    elif a.what in FOURTH:
         say("This is %s of the fourth kit (%s)." % (a.what, " + ".join(steps)))
         say("  %s" % FOURTH[a.what])
         if a.what in ("og57", "og57si"):
@@ -632,6 +755,14 @@ def main():
         say("  Each step writes nothing unless its bytes are exactly the FX2 1.01 stock bytes.")
     else:
         say("It has to follow an apply of this kit.")
+    if a.si_hevc:
+        say("--si-hevc: XAVC S-I 4K is recorded as HEVC (H.265) with I pictures only (%s). The camera menu stays on XAVC S-I 4K 4:2:2 10-bit (24p 240M / 25p 250M);"
+            % ("O19, 3840x2560" if "2560" in a.what else "R19, 5760x3840"))
+        say("  the bit rate is Sony's 300 Mbps figure, not the menu's; a V90 card is needed. The A7 IV's 5.7K one ran; every FX2 form is NOT YET RUN ON AN FX2.")
+    if a.hevc25 and a.what not in NEWKIT:
+        say("--hevc25 (rdD + s25D, pull request 19, hevc25p.md): two instructions of appFw.so's code change so that XAVC S 4K 25p 4:2:2 10-bit records HEVC (H.265).")
+        say("  It ran on a PAL FX2 with the stock picture (s4khevc) and with the 5.7K state (og57hevc), 2026-11-28. In the other states it is NOT YET RUN.")
+        say("  Set XAVC S 4K, 25p, Record Setting 140M 4:2:2 10-bit. While it is applied do not use XAVC S 4K 24p at 200M or 280M.")
     if DSQ_MENU in steps:
         say("The last step (U37, --dsq-menu) adds the De-Squeeze Display menu: built and emulated on the FX2's own code, NOT YET RUN ON AN FX2.")
         say("  It writes nothing unless every site it changes is exactly as in the FX2 1.01 file. If it stops, the steps before it stay applied.")
@@ -657,7 +788,7 @@ def main():
             raise SystemExit("The camera did not show up as a USB drive. Stopped before step %d (%s)." % (n, k))
         say()
         say("=" * 78)
-        say("Step %d of %d: %s, %s" % (n, len(steps), k, fx2_run.WRITE_STEPS[k][2]))
+        say("Step %d of %d: %s, %s" % (n, len(steps), k, step_text(k)))
         cmd = [sys.executable, "-I", "-B", str(RUNNER), k, "--go", "--writes-memory", "--firmware-shown", FIRMWARE]
         clear = last_result_sha()
         if clear:
@@ -705,13 +836,13 @@ def main():
         say()
         say("Please send the newest folders in camera_private, and what the screen did on MOVIE: a picture (which shape?), purple flashing,")
         say("  a restart? If it recorded: the clip's properties (size, frame rate), or the clip. To return to stock: battery out for 10 seconds.")
-        if a.what in ("og2560", "test7", "og57", "og2560si", "og57si"):
+        if a.what in SIZE_OF:
             say("  For a clip of this test: the size MediaInfo shows (%s expected), whether it plays on a computer, and whether a recording"
-                % ("5760x3840" if "57" in a.what else "3840x2560"))
+                % SIZE_OF[a.what])
             say("  stops by itself.%s" % (" PAL: the frame rate MediaInfo shows (25 expected)." if family == "PAL" else ""))
         say("  Do not use the power switch to undo it: it keeps the encoder step (L19) and leaves a mixed state. Battery out, or the putback.")
         say("  Do not change the frame rate or the file format while it is applied: the camera restarts by itself and is stock again (harmless).")
-        if "57" in a.what:
+        if "57" in a.what or a.what in BEYOND:
             say("  5.7K clips do not play back in the camera (on the A7 IV they never did): check them on a computer, and do not retry playback.")
         say("  Before the next test: battery out for 10 seconds, switch on with the switch on STILL.")
         return

@@ -194,6 +194,14 @@ ELST_BUILDS["fx30_601"] = {"site": 0x11D5E4, "table": 0x2E0BB0,
                            "code": ([(0x11D5D0, "cmp", "w0, #1"), (0x11D5D4, "b.ne", "#0x11df2c"), (0x11D5D8, "sub", "w1, w1, #4"), (0x11D5DC, "cmp", "w1, #7"),
                                      (0x11D5E0, "mov", "w1, #2"), (0x11D5E4, "csel", "w0, w1, w0, ls"), (0x11D5E8, "str", "w0, [x29, #0xc30]")],
                                     [(0x11DF28, "cbnz", "w0, #0x11d5ec"), (0x11DF2C, "mov", "w0, #1"), (0x11DF30, "b", "#0x11d5e8")])}
+# ZV-E10 II 1.02 (2026-11-30, modding/ZVE10M2_PORT_ENCODER.md): the ZV-E1's writer set-up (libmpr.so is the ZV-E1's compile); its HEVC branch found
+# by the same four instructions (sub/cmp/mov/csel, one hit in the whole library) at 0x105c70, 0x60 before the call of the track config 0x1fd618
+# (0x105cdc), as on the A7 IV; the AVC branch at 0x1065c8; mpr::pconv::m_vpcSt (the A7 IV's first 0xe0 bytes, once) at 0x2bc338. The ZV-E1 2.02's
+# own branch is at 0x109f84 (m_vpcSt 0x2c72d0), the same instructions.
+ELST_BUILDS["zve10m2_102"] = {"site": 0x105C7C, "table": 0x2BC338,
+                              "code": ([(0x105C68, "cmp", "w0, #1"), (0x105C6C, "b.ne", "#0x1065cc"), (0x105C70, "sub", "w1, w1, #4"), (0x105C74, "cmp", "w1, #7"),
+                                        (0x105C78, "mov", "w1, #2"), (0x105C7C, "csel", "w0, w1, w0, ls"), (0x105C80, "str", "w0, [x29, #0xc48]")],
+                                       [(0x1065C8, "cbnz", "w0, #0x105c84"), (0x1065CC, "mov", "w0, #1"), (0x1065D0, "b", "#0x105c80")])}
 # the words of another build's 5.7K step (the A7C II's are the text its designs were first written with)
 SUFFIX_TEXTS = {"fx30_601": {
     "why": ("the FX30's 5.7K open gate (2026-11-28; the owner: 'does our FX30 open gate patch have 5.7K and 300mbps mode with no B frames? If not "
@@ -209,7 +217,15 @@ SUFFIX_TEXTS = {"fx30_601": {
     "why_v3": ("the --no-meta form of the FX2's 5.7K encoder step (GitHub issue 7): ogfile57r300m1_fx2_v4 without the MP4 header sites (the A7 IV's "
                "ogfile57r300m1_v3 on the FX2's tables)"),
     "goes_with": "dmmwb4688_fx2_v1 + og57n_fx2_v1 or og57n880_fx2_v1 (the real 5760x3840 picture) and og57cp_fx2_v3, all in coprocessor RAM",
-    "checked": "build/emu_mp4_meta.py --build fx2_101 --both -> evidence/fx2/mp4_meta_emu_fx2_both.json"}}
+    "checked": "build/emu_mp4_meta.py --build fx2_101 --both -> evidence/fx2/mp4_meta_emu_fx2_both.json"},
+                "zve10m2_102": {
+    "why": ("the ZV-E10 II's 5.7K open gate (2026-11-30; the owner: port the A6700/FX30 open gate to the ZV-E10 II): the A7 IV's 5.7K encoder step "
+            "ogfile57r300m1_v4 (300 Mbps on the 100M settings, M = 1 everywhere, the HEVC edit list at 0, the MP4 headers saying 5760x3840), on the "
+            "ZV-E10 II's tables (the ZV-E1's descriptor shape), as the FX30 kit's K19"),
+    "why_v3": ("the --no-meta form of the ZV-E10 II's 5.7K encoder step: ogfile57r300m1_zve10m2_v4 without the MP4 header sites (the A7 IV's "
+               "ogfile57r300m1_v3 on the ZV-E10 II's tables)"),
+    "goes_with": "the ZV-E10 II kit's 5.76K coprocessor words (og57cp_zve10m2_v1) and its sensor side, all in coprocessor RAM",
+    "checked": "build/emu_mp4_meta.py --build zve10m2_102 --both -> evidence/zve10m2/encoder/mp4_meta_emu_zve10m2_both.json"}}
 M1_TARGET = {"family": "hs", "format": "4:2:2 10-bit", "coding_rate_code": 5}   # XAVC HS 4K, 24p (23.98p), and among those the 100M setting
 M1_ROWS, M1_INFO = [], {}
 META, META_INFO = False, {}                         # --meta (build/mp4_meta_sites.py)
@@ -221,14 +237,14 @@ def m1_reference(av, rows, prof_off):
     pairs, mism = {}, []
     for r in rows:
         po = prof_off.get(r["key"])
-        if po is None or av[r["o"] + 0x84] != 2:      # CodecType 2 = HEVC
+        if po is None or av[r["o"] + build_ogfile.df(0x84)] != 2:      # CodecType 2 = HEVC
             continue
-        p, m = av[r["o"] + M1_PRED], av[po + M1_MPARAM]
+        p, m = av[r["o"] + build_ogfile.df(M1_PRED)], av[po + M1_MPARAM]
         pairs[(r["codec"], p, m)] = pairs.get((r["codec"], p, m), 0) + 1
         if p != m:
             mism.append(r["k"])
     assert not mism, f"HEVC descriptors whose PredMode differs from the profile's MParam: {mism}"
-    two_core_m1 = [r for r in rows if r["codec"] == 21 and r["core"] == 2 and av[r["o"] + M1_PRED] == 1 and av[prof_off[r["key"]] + M1_MPARAM] == 1]
+    two_core_m1 = [r for r in rows if r["codec"] == 21 and r["core"] == 2 and av[r["o"] + build_ogfile.df(M1_PRED)] == 1 and av[prof_off[r["key"]] + M1_MPARAM] == 1]
     uhd = sorted(r["k"] for r in two_core_m1 if r["wh"] == (3840, 2160))
     p2398 = sorted(r["k"] for r in two_core_m1 if r["codfr"] == 5)
     assert uhd and p2398, "Sony's two-core M = 1 HEVC profiles are not as read"
@@ -241,15 +257,15 @@ def m1all_reference(av, rows, prof_off):
     """--m1all: the rule for both codecs (HEVC MParam +0x97, AVC +0x9b), and Sony's own two-core M = 1 profiles of each codec at 3840 wide or more."""
     pairs, mism = {}, []
     for r in rows:
-        po, ct = prof_off.get(r["key"]), av[r["o"] + 0x84]
+        po, ct = prof_off.get(r["key"]), av[r["o"] + build_ogfile.df(0x84)]
         if po is None or ct not in (1, 2):           # CodecType 1 = AVC, 2 = HEVC
             continue
-        p, m = av[r["o"] + M1_PRED], av[po + (0x97 if ct == 2 else 0x9B)]
+        p, m = av[r["o"] + build_ogfile.df(M1_PRED)], av[po + (0x97 if ct == 2 else 0x9B)]
         pairs[(r["codec"], ct, p, m)] = pairs.get((r["codec"], ct, p, m), 0) + 1
         if p != m:
             mism.append(r["k"])
     assert not mism, f"descriptors whose PredMode differs from the profile's MParam: {mism}"
-    big = {ct: sorted(r["k"] for r in rows if av[r["o"] + 0x84] == ct and r["core"] == 2 and r["wh"][0] >= 3840 and av[r["o"] + M1_PRED] == 1
+    big = {ct: sorted(r["k"] for r in rows if av[r["o"] + build_ogfile.df(0x84)] == ct and r["core"] == 2 and r["wh"][0] >= 3840 and av[r["o"] + build_ogfile.df(M1_PRED)] == 1
                       and r["key"] in prof_off and av[prof_off[r["key"]] + (0x97 if ct == 2 else 0x9B)] == 1) for ct in (1, 2)}
     assert big[1] and big[2], "Sony's two-core M = 1 profiles at 3840 wide are not as read"
     return {"codec_codectype_pred_mode_m_param_counts": [{"codec": c, "codec_type": t, "pred_mode": p, "m_param": m, "descriptors": n}
@@ -353,7 +369,9 @@ def build(lm, av, keep_level, rate300=False, m1=False, m1all=False):
                            "Sony's 7680-wide profiles of the same bit-rate range carry it)")
     # ---- av-cam: --m1, I and P pictures only for the 100M 4:2:2 10-bit setting of XAVC HS 4K at 23.98p
     m1_ref = None
-    assert not ((m1 or m1all) and build_ogfile.DTAIL), "--m1 / --m1all are not written for the ZV-E1's descriptor shape"
+    # 2026-11-30 (ZV-E10 II): --m1all on the ZV-E1's descriptor shape too. The descriptor's CodecType / PredMode (+0x84 / +0x85 on the A7 IV) sit at
+    # build_ogfile.df() (8 lower there); every use below goes through df() and DESC + k * DSIZE, which is the old offset where DTAIL is 0. The profile
+    # fields (MParam +0x97 / +0x9b) keep the 0x100 layout on every build. m1all_reference() checks the moved offsets on all the build's descriptors.
     if m1:
         assert rate300, "--m1 goes on top of the 300 Mbps design"
         m1_ref = m1_reference(av, rows, prof_off)
@@ -361,7 +379,7 @@ def build(lm, av, keep_level, rate300=False, m1=False, m1all=False):
         tgt = [p for p in picked if all(p[k] == v for k, v in M1_TARGET.items()) and p["profile_key"] in fast_keys]
         assert len(tgt) == 1, f"one descriptor expected for the 100M 4:2:2 10-bit setting at 23.98p: {tgt}"
         p = tgt[0]
-        o, po = DESC + p["descriptor"] * 0x90, prof_off[p["profile_key"]]
+        o, po = DESC + p["descriptor"] * build_ogfile.DSIZE, prof_off[p["profile_key"]]
         if BUILD == "a7iv_602":                      # the offsets the owner's trial note names (Astra Analysis Check/5.7K cadence trials/README.md)
             assert (p["descriptor"], p["profile_key"], o + M1_PRED, po + M1_MPARAM) == (406, 101702, 0x391E21, 0x3B5463), (p, hex(o + M1_PRED), hex(po + M1_MPARAM))
         assert av[o + M1_PRED] == 3 and av[po + M1_MPARAM] == 3 and struct.unpack_from("<HH", av, po + 0x98) == (24, 24) and av[po + 0xC8] == 0
@@ -382,18 +400,18 @@ def build(lm, av, keep_level, rate300=False, m1=False, m1all=False):
         for p in picked:
             fam = p["family"]
             mo = M1_MPARAM_FAM[fam]
-            o, po = DESC + p["descriptor"] * 0x90, prof_off[p["profile_key"]]
-            assert av[o + 0x84] == (2 if fam == "hs" else 1) and av[o + M1_PRED] == 3 and av[po + mo] == 3, p
+            o, po = DESC + p["descriptor"] * build_ogfile.DSIZE, prof_off[p["profile_key"]]
+            assert av[o + build_ogfile.df(0x84)] == (2 if fam == "hs" else 1) and av[o + build_ogfile.df(M1_PRED)] == 3 and av[po + mo] == 3, p
             nn = struct.unpack_from("<HH", av, po + mo + 1)
             what = (f"descriptor #{p['descriptor']} ({FAMILIES[fam]['title']}, {p['format']}, {p['rate']}, quality class {p['quality_class']}, "
                     f"key {p['profile_key']})")
-            d.add("av-cam.bin", av, "A4-pred", o + M1_PRED, b"\x01", what + ": PredMode +0x85: 3 -> 1 (sent at channel creation)", b"\x03")
+            d.add("av-cam.bin", av, "A4-pred", o + build_ogfile.df(M1_PRED), b"\x01", what + ": PredMode +%#x: 3 -> 1 (sent at channel creation)" % build_ogfile.df(M1_PRED), b"\x03")
             d.add("av-cam.bin", av, "A4-mparam", po + mo, b"\x01",
                   f"profile key {p['profile_key']}: MParam {mo:#x}: 3 -> 1 (EncConfig +0x18: I and P pictures only, no picture reordering; "
                   f"NParam/NdParam stay {nn[0]}/{nn[1]})", b"\x03")
             p["pred_mode_design"], p["m_param_design"] = 1, 1
             M1_ROWS.append({"descriptor": p["descriptor"], "family": fam, "format": p["format"], "rate": p["rate"], "quality_class": p["quality_class"],
-                            "profile_key": p["profile_key"], "pred_mode_file_off": hex(o + M1_PRED), "m_param_file_off": hex(po + mo),
+                            "profile_key": p["profile_key"], "pred_mode_file_off": hex(o + build_ogfile.df(M1_PRED)), "m_param_file_off": hex(po + mo),
                             "stock": [3, 3], "design": [1, 1], "n_param_nd_param": list(nn)})
         import capstone
         md = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM)
@@ -500,11 +518,19 @@ def main():
         e = ELST_BUILDS[BUILD]
         ELST_V3_SITE, ELST_V3_TABLE, ELST_V3_CODE, ELST_SITE = e["site"], e["table"], e["code"], e["site"]
     if m1all:
-        assert r300 and (not SUFFIX or BUILD in ELST_BUILDS) and "--raster" not in sys.argv, "--m1all is the A7 IV's (or A7C II's) 5760x3840 300 Mbps design only"
+        # 2026-12-01: also the 6912x2880 (2.4:1, anamorphic-native, F908) raster: ogfile69r300m1_v4 = ogfile69_v1 with the 5.7K state's later
+        # improvements (300 Mbps on the 100M settings, M = 1 everywhere, the HEVC edit list at 0, the MP4 headers saying the stream's size)
+        assert r300 and (not SUFFIX or BUILD in ELST_BUILDS) and ("--raster" not in sys.argv or (W1, H1) == (6912, 2880)), \
+            "--m1all is the 5760x3840 300 Mbps design (A7 IV, A7C II, FX2, ...) or, with --raster 6912 2880, the 6.9K one"
         NAME = NAME[:-3] + "m1_" + ("v4" if META else ELST_VERSION)
         WHY = ("the owner asked to fix the one-frame edit-list offset of the M = 1 test (F981) and to extend M = 1 to XAVC S (2026-11-24); the "
                "edit-list fix is global, so every descriptor of the design gets M = 1")
         GOES_WITH = "dmmwb4688_v1 + og57n_v1 (the real 5760x3840 picture) and og57cp_v3, all in coprocessor RAM, as ogfile57r300_v1"
+        if "--raster" in sys.argv:
+            WHY = ("the owner asked for the 6.9K 2.4:1 anamorphic-native state (F908, 6912x2880) in the public kits, 2026-12-01: ogfile69_v1 (which ran on the "
+                   "A7 IV) with the later improvements of the 5.7K encoder step ogfile57r300m1_v4: 300 Mbps on the 100M settings, M = 1 everywhere, the "
+                   "HEVC edit list at 0, the MP4 headers saying 6912x2880")
+            GOES_WITH = "the 6.9K state's other steps (the raw write buffer, ogan7008, ogan69cp) of the same camera"
     if m1:
         assert r300 and not SUFFIX and "--raster" not in sys.argv, "--m1 is a test on the A7 IV 5760x3840 300 Mbps design only"
         NAME = NAME[:-3] + "m1_v1"
@@ -514,6 +540,8 @@ def main():
     if SUFFIX:
         NAME = NAME[:-3] + SUFFIX + NAME[-3:]           # ogfile57r300_c2_v1, ogfile57r300m1_c2_v4
         if not m1all and "--why" in sys.argv:            # 2026-11-28 (A7S III 4224x2816): a raster design of another build keeps its own words
+            pass
+        elif m1all and "--raster" in sys.argv:           # 2026-12-01: the 6912x2880 --m1all design keeps the words set above, for every build
             pass
         elif not m1all:
             WHY = "the owner asked for a 300 Mbps variant of the 5.7K state to test (2026-11-21); this is its encoder side"
@@ -610,8 +638,8 @@ def main():
                 g0 = [x for x in META_INFO["guards"] if not any(abs(int(x["file_off"], 16) - int(y["file_off"], 16)) < 4 for y in g)]
                 assert not any(int(x["file_off"], 16) in taken for x in g0)
                 out["libmpr_code_guards"] += [{"site": s["file_off"], "guards": g0 if k == 0 else []} for k, s in enumerate(META_INFO["sites"])]
-                out["while_applied"].append("the MP4 headers of XAVC HS 4K and XAVC S 4K files say %dx%d (3:2); Sony's XML in the file still "
-                                            "says 3840x2160, 16:9" % (W1, H1))
+                out["while_applied"].append("the MP4 headers of XAVC HS 4K and XAVC S 4K files say %dx%d (%s); Sony's XML in the file still "
+                                            "says 3840x2160, 16:9" % (W1, H1, "3:2" if 2 * W1 == 3 * H1 else "%.1f:1" % (W1 / H1)))
     if "--rates" in sys.argv:
         out["generated_by"] += " --rates " + sys.argv[sys.argv.index("--rates") + 1]
         out["while_applied"][0] = ("only these coding rates are set up: " + ", ".join(RATES[c] for c in sorted(RATES)) + "; the formats' other frame rates "

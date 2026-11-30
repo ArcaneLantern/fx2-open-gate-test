@@ -1,5 +1,5 @@
 @echo off
-set "VERSION=1.0"
+set "VERSION=1.1"
 title FX2 open gate dump - kit %VERSION%
 rem FX2 (firmware 1.01): read-only dump of facts for the port (logs, tables, memory map).
 rem READ-ONLY: nothing in the camera's memory or settings is changed. Extra options are passed on, e.g.  --dry-run  --selftest

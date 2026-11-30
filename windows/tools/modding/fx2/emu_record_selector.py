@@ -35,6 +35,10 @@ CONSTS = {"a7s3_501": {"selector": 0x256128, "ids": 0xC70624, "modes": 40},
           # A6700 2.00 (2026-11-26, A6700 port): the FX30's compare chain 0x73ccde at 0x7938f4 (match_thumb, single exact masked hit); the same
           # 31 mode ids. Modes 0x820, 0x880, 0x890, 0x8c0, 0x8d0 all get the pair 0xd3885c / 0xd39414, mode 0x830 the pair 0xd39fcc / 0xd3ab84
           "a6700_200": {"selector": 0x7938F4, "ids": 0xDC7B5C, "modes": 31},
+          # ZV-E10 II 1.02 (2026-11-30, ZV-E10 II port, modding/ZVE10M2_PORT_SENSOR.md): the A6700's compare chain 0x7938f4 at 0x7681b4
+          # (match_seed 11 votes at the entry, then read: the same compare chain; match_thumb: no hit). The A6700's 31 mode ids at 0xd5bb48,
+          # with 0x820/0x830, 0x880/0x890, 0x8c0/0x8d0 at swapped indices: the 4K pair goes to 0x830/0x880/0x890/0x8c0/0x8d0, the crop pair to 0x820
+          "zve10m2_102": {"selector": 0x7681B4, "ids": 0xD5BB48, "modes": 31},
           # A1 II 4.00 (2026-11-26, A1 II port): compare chain at 0x279f20 (found by the MOVW/MOVT loads of its record addresses, e.g.
           # 0xdf6844 at 0x27a0b0); the same key struct
           "a1m2_400": {"selector": 0x279F20, "ids": 0xE9EB40, "modes": 44},
@@ -44,8 +48,16 @@ CONSTS = {"a7s3_501": {"selector": 0x256128, "ids": 0xC70624, "modes": 40},
           # A7R V 4.00 (2026-11-29, A7R V port): its own compare chain at 0x2665dc (ldr r1, [r0]; cmp.w r1, #0x5000 ...: found by voting
           # from the A7 IV's 0x255988 and the FX30's 0x73ccde, then read); the same key struct; 37 mode ids
           "a7r5_400": {"selector": 0x2665DC, "ids": 0xDB36DC, "modes": 37},
+          # A9 III 4.00 (2026-11-29, A9 III port study, modding/A9M3_PORT.md): its own compare chain at 0x27cf00 (ldr r1, [r0]; cmp.w r1,
+          # #0x5200; found by the mode-id compares; the A1 II's key struct: u32 at +8 against 0x1a / 0xe, bytes +0xc / +0xd). Not the chain at
+          # 0x27d630 next to it, which reads bytes +8..+0xa and hands out 0x2b0-byte phase-detect layouts. 50 mode ids
+          "a9m3_400": {"selector": 0x27CF00, "ids": 0x10807BC, "modes": 50},
           # A7C II 2.01, for comparison with the FX2 (A7C II port: build/c2_emu_selector.py)
-          "a7c2_201": {"selector": 0x2731F8, "ids": 0xDE99D4, "modes": 30}}
+          "a7c2_201": {"selector": 0x2731F8, "ids": 0xDE99D4, "modes": 30},
+          # A7CR 2.01 (2026-11-29, A7CR port, modding/A7CR_PORT.md): the A7C II's compare chain at 0x273218 (ldr r1, [r0]; movw r2, #0x501f:
+          # the FX2's first bound), found from the MOVW/MOVT load of its 4K record 0xd57c18 at 0x27349e; the A7R V's 37 mode ids minus the
+          # four 8K modes (33)
+          "a7cr_201": {"selector": 0x273218, "ids": 0xDEBFA4, "modes": 33}}
 KEY, RET = 0x2400000, 0x2410000
 
 

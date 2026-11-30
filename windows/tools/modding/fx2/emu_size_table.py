@@ -45,7 +45,21 @@ CONSTS = {"a7iv_602": (0x4293C8, 874, 0x143C734, 0x50), "a7s3_501": (0x40AF34, 9
           # both; match_seed 134 votes; diff_consts 268 of 275 aligned: relocated targets, the base 0x143c734 -> 0x1915b30 and the fields
           # after +0x120 0x10 bytes earlier), 0x37e bytes to its pop at 0x4998b0. NOT the A7C II's / A1 II's 8192-wide form although the body
           # has 8K modes. Table at base + 0x50 = 0x1915b80, the A7 IV's 16 entries (modding/A7R5_PORT_DMM_SIZE.md).
-          "a7r5_400": (0x499534, 0x37E, 0x1915B30, 0x50)}
+          "a7r5_400": (0x499534, 0x37E, 0x1915B30, 0x50),
+          # A7CR 2.01 (2026-11-29, A7CR port): the A7C II's 0x4b7354 moved with its block (+0x21c) to 0x4b7570 (match_thumb exact, one
+          # hit; diff_consts 280 of 286 aligned: relocated targets, the base 0x1a53130 -> 0x1a51ee0 and 0x1ac5644 -> 0x1ac4268), the same
+          # 922 bytes to its pop at 0x4b7908. Table at base + 0x50 = 0x1a51f30, the A7C II's 16 entries (modding/A7CR_PORT_DMM_SIZE.md).
+          "a7cr_201": (0x4B7570, 922, 0x1A51EE0, 0x50),
+          # A9 III 4.00 (2026-11-30, A9 III port): the A1 II's 0x501834 (= FX2 0x4ff894 form) relinked at 0x508f4c (match_thumb exact, one hit;
+          # match_seed 384 votes over 1,000 bytes; diff_consts 317 of 325 aligned: relocated targets, the base 0x1938404 -> 0x1b02da0 and the
+          # settings block 0x19acc14 -> 0x1b77c2a), the same 0x412 bytes to its pop at 0x50935c. NOT the A7R V's / A7 IV's 0x50-offset form
+          # (match_thumb from 0x499534: no hit). Table at base + 0x84 = 0x1b02e24, the A1 II's 16 entries (modding/A9M3_PORT_DMM_SIZE.md).
+          "a9m3_400": (0x508F4C, 0x412, 0x1B02DA0, 0x84),
+          # ZV-E10 II 1.02 (2026-11-30, ZV-E10 II port): NOT the A6700's 0x4ab69c relinked (match_thumb: no hit) but the A9 III's / FX2's longer
+          # form: 0x4798d8 (found by the MOVW/MOVT load of its base 0x15fedd8 at 0x4798fe, 0x26 into the function as in the A6700's; diff_consts
+          # 217 of 295 aligned against the A6700's, push.w {r8, sb, fp}, sub sp #0x18, the fields after +0x1c 4 bytes later), 0x412 bytes to its
+          # pop at 0x479ce8. Table at base + 0x84 = 0x15fee5c (modding/ZVE10M2_PORT_DMM_SIZE.md).
+          "zve10m2_102": (0x4798D8, 0x412, 0x15FEDD8, 0x84)}
 
 
 def table(build):

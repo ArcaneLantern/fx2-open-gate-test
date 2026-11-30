@@ -109,6 +109,12 @@ WRITE_STEPS = {
     "I20": ("libJit_fx2_I20.so", "1065aa61ecc6db6bf409f8725a72dfbb0ef7d91430d1ee8eb861d1e230c90f9e", "put back the XAVC S-I 4K step ogfilesi2560_fx2_v1"),
     "G19": ("libJit_fx2_G19.so", "a17334c4c18519846b08f0ed27437eec93d4eb510b205022df052fdb20f487aa", "apply the encoder-side design ogfilesi57_fx2_v1: XAVC S-I 4K at 5760x3840 (24 + 1 sites, on top of K19: the A7 IV's ogfilesi57_v1)"),
     "G20": ("libJit_fx2_G20.so", "37f042b8302703a4d133748b71b0f0224fe9d6df53e02219a9c5045367be6899", "put back the XAVC S-I 4K step ogfilesi57_fx2_v1"),
+    # 2026-12-01 (fork F2, modding/OGSI_PORT.md): XAVC S-I 4K recorded as HEVC with I pictures only (the A7 IV's ogfilesih57p1_v1, which ran, F1017), in
+    # the place of I19 / G19 (they share comb row 9, so level 19 refuses the second). R = at 5760x3840 after K19, O = at 3840x2560 after L19.
+    "R19": ("libJit_fx2_R19.so", "35e1d36d9592e2d62cbc3d45683e2044f94f5b2f286c5303c464f812b40063d2", "apply the encoder-side design ogfilesih57p1_fx2_v1: XAVC S-I 4K recorded as HEVC, I pictures only, at 5760x3840 (26 + 2 sites, on top of K19, in G19's place)"),
+    "R20": ("libJit_fx2_R20.so", "326d7f235f755f7ae5d9479cfd78cfa5dbf3d30f32b116f80fe7028ce218d39a", "put back the HEVC S-I 4K step ogfilesih57p1_fx2_v1"),
+    "O19": ("libJit_fx2_O19.so", "917c6fc5abb1c557e1815e8276281a2b725db04a2729f348c13dcfdf86109855", "apply the encoder-side design ogfilesih2560p1_fx2_v1: XAVC S-I 4K recorded as HEVC, I pictures only, at 3840x2560 (28 + 2 sites, on top of L19, in I19's place)"),
+    "O20": ("libJit_fx2_O20.so", "3299fb79f95df8e3e911fa49ea0c0166c17cca6548424980b598742e7622bd13", "put back the HEVC S-I 4K step ogfilesih2560p1_fx2_v1"),
     "N19": ("libJit_fx2_N19.so", "45a68ca583f6f60f05893f6652a1b7d9556870081c4ec127ed0051527f3e8aec", "apply the encoder-side design ogfile2560_hs_s_fx2_v1 (101 + 4 sites; the MP4 headers keep 3840x2160)"),
     # The rear-screen step (optional, on top of the open-gate state): the same level 16/17 code with the screen words. There is no C step: the
     # FX2's own De-Squeeze Display is kept (its ratios are part of S16).
@@ -168,14 +174,37 @@ WRITE_STEPS = {
     # read-only check of the same sites (map only). After S16, its put back before S17 (fx2_apply.py --dsq-menu). Emulated; NOT RUN on an FX2.
     "U37": ("libJit_fx2_U37.so", "e8737c57dc2afc403cdcaf638615011227081d36b2799ffbd896f46ee24058f6", "apply the De-Squeeze Display menu dsqmenu_fx2_v1 (3:2, 2:1, 2.25:1, 2.39:1, 2.55:1, 1.33V, 1.5V, 1.6V, 1.7V in movie and stills, a custom key)"),
     "U38": ("libJit_fx2_U38.so", "38c82cf261bd55cf7ba2f5da2f0e707f1de758fd5cd768b54c4c0d927ae9affb", "put back the De-Squeeze Display menu dsqmenu_fx2_v1"),
-    # LOCAL (2026-11-28): the viewfinder at 3:2. The 4:3 viewfinder letterboxes the open gate's squeezed 16:9 display picture, but it
-    # follows De-Squeeze Display: E16 makes the 1.3x entry 1.5:1 (helper/expected_words_dsq32_fx2_v1.h), so 1.3x shows the true 3:2 frame
-    # in the viewfinder and on the rear screen. On top of S16 only; the same two words as A16 (one or the other). Display only.
-    "E16": ("libJit_fx2_E16.so", "2358983cf12c11b6d3d25a06bc0f4e926a550453a05abdc2d6b15937b9ca18dc", "LOCAL: De-Squeeze Display 1.3x entry shows 3:2 (1.5:1), the true open-gate shape in the viewfinder (dsq32_fx2_v1, on top of S16)"),
-    "E17": ("libJit_fx2_E17.so", "45759dbcb7575166d322a5ac5d7361bd4bc747666baaa105ead402f0ba65c5ee", "LOCAL: put back S16's 1.3x shape (1.95:1) after E16"),
+    # The viewfinder at 3:2 (a contributor's pull request 23 of the public repo, 2026-11-28; ran on a PAL FX2 after og2560; folded into the map
+    # 2026-12-01, libraries and header byte for byte): the 4:3 viewfinder follows De-Squeeze Display, so E16 makes the 1.3x entry 1.5:1
+    # (helper/expected_words_dsq32_fx2_v1.h): with 1.3x set, the viewfinder shows the whole 3:2 frame at its true shape. On top of S16 only; the
+    # same two words as A16 (one or the other). Display only. E17 puts back S16's 1.95:1.
+    "E16": ("libJit_fx2_E16.so", "2358983cf12c11b6d3d25a06bc0f4e926a550453a05abdc2d6b15937b9ca18dc", "De-Squeeze Display 1.3x entry shows 3:2 (1.5:1), the true open-gate shape in the viewfinder (dsq32_fx2_v1, on top of S16)"),
+    "E17": ("libJit_fx2_E17.so", "45759dbcb7575166d322a5ac5d7361bd4bc747666baaa105ead402f0ba65c5ee", "put back S16's 1.3x shape (1.95:1) after E16"),
 }
+def step_level(key):
+    """The library's level number of a step name: the digits at its end (L5 -> 5, K19 -> 19, CP5 -> 5, CF19 -> 19); a name of another shape (check,
+    dump, rdD) keeps its old reading, everything after the first letter. Keys of the 6.9K state have two letters because the single letters are all taken."""
+    m = re.fullmatch(r"[A-Z]+(\d+)", key)
+    return m.group(1) if m else key[1:]
+
+
+# 2026-12-01: THE 6.9K STATE (6912x2880, 2.4:1; the A7 IV's anamorphic-native open gate, F908, ran there; modding/OG69K_PORT.md). Letter C (the key's number
+# is the library's level: CP5 is the PAL form of level 5). NOT RUN ON AN FX2.
+WRITE_STEPS.update({
+    "C5": ("libJit_fx2_C5.so", "28733f8fb91126dcb883716937c8b999c559783868e29c1cdde732dfcddbb4dc", "apply the sensor-side design ogan7008_fx2_v1 for 6.9K (mode 0x8c0, NTSC: the squeeze cells and stored record, records whose first scaler gives 7008x2920: every sensor column, rows reduced 1.6 times; the A7 IV's ogan7008_v1)"),
+    "C6": ("libJit_fx2_C6.so", "2f8f2ae334d64d797a9147a2dde05be726f63f2726a395a8ffff0cd412edf279", "put back the sensor-side design ogan7008_fx2_v1"),
+    "CP5": ("libJit_fx2_CP5.so", "6e8baf9e480c1bd2bf9959998f43a661963c65b0628022c2d7e005c229f51759", "apply the sensor-side design ogan7008_880_fx2_v1 for 6.9K on PAL (mode 0x880, 25p: the same cells and the 7008x2920 records)"),
+    "CP6": ("libJit_fx2_CP6.so", "2b6041f1925fb05422123c50a776cb7f2ed23807c6af03581d72502cdaedc2cd", "put back the sensor-side design ogan7008_880_fx2_v1"),
+    "C16": ("libJit_fx2_C16.so", "fe779455fd04cfda545f09c02c40881aeac6038ee5449ca006fd9941daca1645", "apply the output side ogan69cp_fx2_v1 for 6.9K (four scaler units, a 30.8 MB output buffer as id 0x43f, the output size 6912x2880: five words)"),
+    "C17": ("libJit_fx2_C17.so", "5d8aa485dca267bc510b18e364424988ac05af3dc2cb6571060315e926b67e0a", "put back the output side ogan69cp_fx2_v1"),
+    "C19": ("libJit_fx2_C19.so", "ee9dc0f0285d0c9115bb2a847d18eb4e37886f9f15815f054ab8f24fcb185e0d", "apply the encoder-side design ogfile69r300m1_fx2_v4 for 6.9K (296 + 14 sites: two encoder cores, 300 Mbps on the 100M+ settings, I and P pictures only, the MP4 headers at 6912x2880)"),
+    "C20": ("libJit_fx2_C20.so", "49e4cd5b9ff42a32f34a3f2cb17975e2a989253b547aed61bbe87f549e289371", "put back the encoder-side design ogfile69r300m1_fx2_v4"),
+    "CF19": ("libJit_fx2_CF19.so", "0b922028feb763803ec9e3325031369b8d2cac25c894b464f4e323507767d10d", "apply the classic encoder-side design ogfile69_fx2_v1 for 6.9K (205 + 4 sites: the A7 IV's ogfile69_v1 that recorded on an A7 IV, F908; the menu's bit rate, B pictures, MP4 headers 3840x2160)"),
+    "CF20": ("libJit_fx2_CF20.so", "7b99d24ca74d571eda09abd4274a5898ef375e28f53efca157392866fb52e81f", "put back the encoder-side design ogfile69_fx2_v1"),
+})
+
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800}[k[0]] + int(k[1:])
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800, "R": 4100, "O": 4200, "C": 4300}[k[0]] + int(step_level(k))
                for k in WRITE_STEPS})
 # Pull request 19 of the public repo (a contributor's, merged 2026-11-29; folded into the map the same day, libraries byte for byte):
 # Steps that change one instruction of appFw.so's in-memory code (helper_fx2/rdhevc.c, s25hevc.c): XAVC S 4K 4:2:2 10-bit records
@@ -202,7 +231,7 @@ def write_result(data):
     outcome = ("UNDO INCOMPLETE" if pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE") else "DONE" if pick("DONE: ") else "NOTHING TO DO" if pick("NOTHING TO DO") else
                "NOT DONE (everything put back)" if pick("NOT DONE: ") else "NOTHING WRITTEN" if any("nothing is written" in ln for ln in lines) else "UNKNOWN")
     problems = [ln for ln in lines if ln.startswith("!!")]
-    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % WHICH[1:]),
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % step_level(WHICH)),
             "euid": "see the result", "sections": [ln for ln in lines if ln.startswith("== ")], "problems": len(problems),
             "complete": any(ln.startswith("== done") for ln in lines[-3:]),
             "s3": {"step": WHICH, "what": WRITE_STEPS[WHICH][2], "outcome": outcome, "ok": outcome in ("DONE", "NOTHING TO DO"),
@@ -510,7 +539,7 @@ def known_answer(session, camera):
 def run_helper(data):
     """What loading the uploaded bytes gives on a model FX2: the real AArch64 code in Unicorn if it is installed, else a canned text."""
     if WHICH in WRITE_STEPS:                        # the write libraries are emulated by helper_fx2/emu_fx2_write.py; here only the session flow is simulated
-        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (WHICH[1:], WHICH[1:])
+        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (step_level(WHICH), step_level(WHICH))
         return text.encode(), "canned"
     try:
         import emu_fx2

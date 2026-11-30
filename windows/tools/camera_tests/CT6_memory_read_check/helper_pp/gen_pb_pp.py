@@ -14,6 +14,8 @@ for a menu design of the A7C II menu branch (build/build_dsqmenu_pp.py; first: d
 No site or guard byte is the target of a relocation (.rela.dyn and .rela.plt checked); no two entries overlap.
 
   C:\Python313\python.exe -B -P camera_tests\CT6_memory_read_check\helper_pp\gen_pb_pp.py dsqmenu_fx2_v1
+  C:\Python313\python.exe -B -P camera_tests\CT6_memory_read_check\helper_pp\gen_pb_pp.py dsqmenu_c2_v1      (A7C II 2.01, 2026-11-29: also
+      the nine rows' and the leaf's column-9 flags, 2-byte sites at row +0x32 and leaf +0x3e)
 """
 import hashlib
 import json
@@ -84,7 +86,8 @@ def main(name):
         elif p["kind"] == "M-row":
             assert va == foff + delta and in_relro(va, len(old)) and lib[foff:foff + len(old)] == old
             a = row_of(va)
-            assert (va - rows[a], len(old)) in ((0x08, 4), (0x10, 4), (0x60, 8)), hex(va)
+            col_flag = (0x20 + 2 * design["menu_class_column"], 2)      # A7C II: Sony's item hidden in its column, the nine rows flagged
+            assert (va - rows[a], len(old)) in ((0x08, 4), (0x10, 4), (0x60, 8), col_flag), hex(va)
             ds_sites.append((va, 1, old, new, foff))
             guardsd.append((rows[a], 0, lib[ds_of(rows[a]):ds_of(rows[a]) + 8], b"", ds_of(rows[a])))
         elif p["kind"] in ("M-desc", "M-leaf-data"):
