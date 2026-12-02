@@ -170,43 +170,45 @@ WRITE_STEPS = {
     "U38": ("libJit_fx2_U38.so", "38c82cf261bd55cf7ba2f5da2f0e707f1de758fd5cd768b54c4c0d927ae9affb", "put back the De-Squeeze Display menu dsqmenu_fx2_v1"),
 }
 # --- loader steps: begin (helper_fx2/sdboot/update_runner.py writes this block)
-# The start-up loader, build fx2boot_v1 ("sdboot": helper_fx2/sdboot/, modding/FX2_SDBOOT.md). W1..W18 bring its files to the camera's RAM disk
+# The start-up loader, build fx2boot_v1 ("sdboot": helper_fx2/sdboot/, modding/FX2_SDBOOT.md). W1..W20 bring its files to the camera's RAM disk
 # (/tmp_wbshd, nothing on flash), W50..W53 choose what its helper applies (RAM copy), W30 runs the helper once from RAM, W42 reads its status;
 # W40 INSTALLS it on flash (/etc/fx2boot and /etc/ld.so.preload) and W41 removes it. A step in LOADER_FLASH can write the camera's flash:
 # it needs --writes-flash besides --writes-memory. A battery change does not undo a flash step; W41 does.
 LOADER_STEPS = {
-    "W1": ("sdboot/libJit_fx2_W1.so", "1791eac2f614139c0a993faf38345003c6b2bed38d93df1b95cdb7694b828e88", "RAM only: bring fx2boot.sh (9306 bytes) of the start-up loader to the camera's RAM disk"),
-    "W2": ("sdboot/libJit_fx2_W2.so", "fd2cd066fa8106cf85f2827fd68cc3002e1cf2bb7eaee42dd8b59e8b87d876d7", "RAM only: bring fx2cp.so (6136 bytes) of the start-up loader to the camera's RAM disk"),
-    "W3": ("sdboot/libJit_fx2_W3.so", "66c484b9f5736c4aea71fd0e690ebc6f3460a8ba9b9a8469b4ea43cb6e3cf5e2", "RAM only: bring fx2hook.so (7856 bytes) of the start-up loader to the camera's RAM disk"),
-    "W4": ("sdboot/libJit_fx2_W4.so", "6465d1e5d4a7c9a9575939aea506410e6e84ad88bec7e25e5ea66382c8d9d64e", "RAM only: bring libJit_fx2_X21.so (65072 bytes, piece 1 of 2) of the start-up loader to the camera's RAM disk"),
-    "W5": ("sdboot/libJit_fx2_W5.so", "01fb509ccefd7847f60e2e575d9b18abd1ab7a4935386a77562a7d8a1f9db8d9", "RAM only: bring libJit_fx2_X21.so (65072 bytes, piece 2 of 2) of the start-up loader to the camera's RAM disk"),
-    "W6": ("sdboot/libJit_fx2_W6.so", "dc5360657499384a9885faf6678b801f26be9c5af66f940980eb1f58ea7bf963", "RAM only: bring libJit_fx2_X18.so (27280 bytes) of the start-up loader to the camera's RAM disk"),
-    "W7": ("sdboot/libJit_fx2_W7.so", "2ae19c6cd31ca61f6fcedf7a9a00f6ab230968be5eff9ca63e1e8c9c5e2e152e", "RAM only: bring libJit_fx2_X19.so (28392 bytes) of the start-up loader to the camera's RAM disk"),
-    "W8": ("sdboot/libJit_fx2_W8.so", "34e75c36d596c304b880c52b96c7c447fb1412477fc85965581013cbc8dc0c59", "RAM only: bring libJit_fx2_X20.so (28400 bytes) of the start-up loader to the camera's RAM disk"),
-    "W9": ("sdboot/libJit_fx2_W9.so", "caf235f8089590e21dd0a975f5a83737773b2bdae3bb87837254d30abc715131", "RAM only: bring libJit_fx2_X22.so (37632 bytes) of the start-up loader to the camera's RAM disk"),
-    "W10": ("sdboot/libJit_fx2_W10.so", "ef2be095aac7652995fb8a27dc16f7920e578c9aba5f91f5facced051d4e1b4a", "RAM only: bring libJit_fx2_L13.so (19832 bytes) of the start-up loader to the camera's RAM disk"),
-    "W11": ("sdboot/libJit_fx2_W11.so", "1b67128add8e2794cfa9ba3a762a32ffe73d563bd2d5c6c1cb7eecf12302cb28", "RAM only: bring libJit_fx2_H5.so (31680 bytes) of the start-up loader to the camera's RAM disk"),
-    "W12": ("sdboot/libJit_fx2_W12.so", "76260ce812ac04c625a7939bbbf09af1e1096595eb95ea4e549d83d2701803fb", "RAM only: bring libJit_fx2_P5.so (31696 bytes) of the start-up loader to the camera's RAM disk"),
-    "W13": ("sdboot/libJit_fx2_W13.so", "87ecd56e2b8fed94187889a8bd0534ea764a278a96f694405e86ab80beb80cb5", "RAM only: bring libJit_fx2_L5.so (31680 bytes) of the start-up loader to the camera's RAM disk"),
-    "W14": ("sdboot/libJit_fx2_W14.so", "4473136ca1447937b00e098ca85f1092acb09d6b88b146545b5562703a3107fa", "RAM only: bring libJit_fx2_L16.so (16232 bytes) of the start-up loader to the camera's RAM disk"),
-    "W15": ("sdboot/libJit_fx2_W15.so", "4532228cad515c8a6af7f02c26dd2febb0ab7e5a6767e7aea8284626b350f63c", "RAM only: bring libJit_fx2_S16.so (17368 bytes) of the start-up loader to the camera's RAM disk"),
-    "W16": ("sdboot/libJit_fx2_W16.so", "a791d854dc558fa4cda2509d7a2890ed1c25373f62f3e4ec7f30479f61c91433", "RAM only: bring libJit_fx2_K5.so (31680 bytes) of the start-up loader to the camera's RAM disk"),
-    "W17": ("sdboot/libJit_fx2_W17.so", "c335e1834c83619d4930f5dd772146e782b6dc3c4667ccefe71585aafb11e945", "RAM only: bring libJit_fx2_J5.so (31680 bytes) of the start-up loader to the camera's RAM disk"),
-    "W18": ("sdboot/libJit_fx2_W18.so", "5c918c48b513e38885d45a9f5849ef25f6a51f1af3d23b5ba6178ce69a3b9073", "RAM only: bring libJit_fx2_K16.so (16824 bytes) of the start-up loader to the camera's RAM disk"),
-    "W30": ("sdboot/libJit_fx2_W30.so", "2890e7f0f36bd191cf10af25b6ef69382e1cc0287175eda7be42ecd6f61a7f9d", "RAM only: start the start-up loader's helper once, now, from the RAM copy (the chosen plan); no flash is written"),
-    "W40": ("sdboot/libJit_fx2_W40.so", "b81bb55fdce24db15431c9ca07319783edd6d6c61e58bf02f137f0c452cb023d", "FLASH: install the start-up loader (copies its checked files to /etc/fx2boot and writes /etc/ld.so.preload)"),
-    "W41": ("sdboot/libJit_fx2_W41.so", "467c00c9b174c70df6f18e3e5fa601fbfd5e72a624a6574b19a178c85eb234db", "FLASH: uninstall the start-up loader (removes /etc/ld.so.preload first, then /etc/fx2boot and earlier research builds' files)"),
-    "W42": ("sdboot/libJit_fx2_W42.so", "b17b15c0a594976be40e02df49651931c31b7f25175c83b31bdc0486a0faccb0", "read-only: status of the start-up loader (what is installed, the plan, the helper's last report)"),
-    "W50": ("sdboot/libJit_fx2_W50.so", "7df07b84d27a1316b8511beef2bc845717f0367bf5724fab282457c3d255e052", "RAM only: choose the helper's plan: check (read-only: reads the coprocessor and encoder sites from outside the camera application)"),
-    "W51": ("sdboot/libJit_fx2_W51.so", "9535392da6a4a729abe708bfa9845b5aeb681a4c9a6ef71250cda7ff9c98acff", "RAM only: choose the helper's plan: og2560 (the 3840x2560 open gate, 23.98p/24p: L13 H5 L16 X19 S16)"),
-    "W52": ("sdboot/libJit_fx2_W52.so", "2a2a107c4754c62e57e54c367ca3291628d88ccc9d2edb005e2222aedcafdca4", "RAM only: choose the helper's plan: og2560pal (the 3840x2560 open gate on a PAL-set camera, 25p: L13 P5 L16 X19 S16)"),
-    "W53": ("sdboot/libJit_fx2_W53.so", "59b532cb69262b41ed6cd25c60f0074ec1ac02b2a3295328828087afbc74d678", "RAM only: choose the helper's plan: squeeze (the squeezed open gate: X20 L13 L5 S16)"),
-    "W54": ("sdboot/libJit_fx2_W54.so", "2bcd505ecba1148dbca4cfa7922143e15fd45ac42f51e279c9d9cb39498b392e", "RAM only: choose the helper's plan: og57 (5.7K, 5760x3840 at 300 Mbps on the 100M+ settings, 23.98p/24p: L13 K5 K16 X22 S16)"),
-    "W55": ("sdboot/libJit_fx2_W55.so", "0b45043b29d485f3accf2ee8b7dcaf4d085f9bbeca109b8272611ba9b0a3110a", "RAM only: choose the helper's plan: og57pal (5.7K on a PAL-set camera, 25p: L13 J5 K16 X22 S16)"),
-    "W58": ("sdboot/libJit_fx2_W58.so", "ba809b02d9b60f1f26ead86a216791c6acd140343fe58c2ce3b210538ece59fc", "FLASH (one empty file): switch the start-up hook off (/etc/fx2boot/off)"),
-    "W59": ("sdboot/libJit_fx2_W59.so", "513df31447ef35181a467a21a23e499249e7efa3b635aad1635edbb6e02fb7b8", "FLASH: switch the start-up hook on again (removes /etc/fx2boot/off)"),
+    "W1": ("sdboot/libJit_fx2_W1.so", "80aba36f975304b7463c178338ee0282d87bc2955592881add41bfcb81d9dd9c", "RAM only: bring fx2boot.sh (12666 bytes) of the start-up loader to the camera's RAM disk"),
+    "W2": ("sdboot/libJit_fx2_W2.so", "d96391650db960bca6fa12e6986202699ca7efdc9ef4f6a5c406f3852079cd5b", "RAM only: bring fx2boot_coldboot.sh (2921 bytes) of the start-up loader to the camera's RAM disk"),
+    "W3": ("sdboot/libJit_fx2_W3.so", "ba27c1a5b46c492a40d45d17a11f122d4ffa91b148c7eb8b0ee4656c5fe80de3", "RAM only: bring fx2cp.so (6136 bytes) of the start-up loader to the camera's RAM disk"),
+    "W4": ("sdboot/libJit_fx2_W4.so", "ee05f379a7e476838105700dff3c08034c327c0f252f3cd0251fa8db19e5a706", "RAM only: bring fx2hook.so (7888 bytes) of the start-up loader to the camera's RAM disk"),
+    "W5": ("sdboot/libJit_fx2_W5.so", "8eee39d8817caa997337e6576dd29a924786cc52c33742cb54fd80d559df419a", "RAM only: bring libJit_fx2_X21.so (65072 bytes, piece 1 of 2) of the start-up loader to the camera's RAM disk"),
+    "W6": ("sdboot/libJit_fx2_W6.so", "eb62436275afc70418490fb76fa4a54c64e661552e7522246c4780cfc8f719d2", "RAM only: bring libJit_fx2_X21.so (65072 bytes, piece 2 of 2) of the start-up loader to the camera's RAM disk"),
+    "W7": ("sdboot/libJit_fx2_W7.so", "9b313c1d6cf64f705d6dbaa981a1642aa93cee65bd67020c17febd2981ca2696", "RAM only: bring libJit_fx2_X18.so (26864 bytes) of the start-up loader to the camera's RAM disk"),
+    "W8": ("sdboot/libJit_fx2_W8.so", "397150db3b0b681ccdfd3557c3bce3f36e6046a3072e134447d0b3d5fd0d3431", "RAM only: bring libJit_fx2_X19.so (27672 bytes) of the start-up loader to the camera's RAM disk"),
+    "W9": ("sdboot/libJit_fx2_W9.so", "db756006acad73752956da1ba6f07f5242ffb2e297c4ca22afa7dbdea28589a6", "RAM only: bring libJit_fx2_X20.so (27688 bytes) of the start-up loader to the camera's RAM disk"),
+    "W10": ("sdboot/libJit_fx2_W10.so", "b355732b397fb6445350ace36b683eb6033ce3a2381f6c622d1471a8ffa0df54", "RAM only: bring libJit_fx2_X22.so (36912 bytes) of the start-up loader to the camera's RAM disk"),
+    "W11": ("sdboot/libJit_fx2_W11.so", "d232b25463ecd58873ea9efefcb7eacedcb5532023a97f3a727d99b2ff594aac", "RAM only: bring libJit_fx2_X23.so (36920 bytes) of the start-up loader to the camera's RAM disk"),
+    "W12": ("sdboot/libJit_fx2_W12.so", "59815de34fc49d2d717064114cf21ebebb5734ce62ea7d2c773a8313ceffd2ed", "RAM only: bring libJit_fx2_L13.so (19832 bytes) of the start-up loader to the camera's RAM disk"),
+    "W13": ("sdboot/libJit_fx2_W13.so", "1c17c4fb87adf9644f2e948d9202057365d0ecf7e7150e6f2c188679f6d4586a", "RAM only: bring libJit_fx2_H5.so (31680 bytes) of the start-up loader to the camera's RAM disk"),
+    "W14": ("sdboot/libJit_fx2_W14.so", "cb4df3b403fea13ad9b4ebb2751dc8ef44ca2e6c4c2aba1f9cdd50ceb3f34dcd", "RAM only: bring libJit_fx2_P5.so (31696 bytes) of the start-up loader to the camera's RAM disk"),
+    "W15": ("sdboot/libJit_fx2_W15.so", "4e455198770807e8ab5fde6c9fb0c2d0ec578178a68cdd35e1c6247aeee6ed28", "RAM only: bring libJit_fx2_L5.so (31680 bytes) of the start-up loader to the camera's RAM disk"),
+    "W16": ("sdboot/libJit_fx2_W16.so", "4f69fedd84d91408a77986058dea46640658aa45b4dc6f4b408d241705c63016", "RAM only: bring libJit_fx2_L16.so (16232 bytes) of the start-up loader to the camera's RAM disk"),
+    "W17": ("sdboot/libJit_fx2_W17.so", "6fb605df545c722398e9e34b8fc12eb7d36491cc4ad15c7d0e9706f20a6217dd", "RAM only: bring libJit_fx2_S16.so (17368 bytes) of the start-up loader to the camera's RAM disk"),
+    "W18": ("sdboot/libJit_fx2_W18.so", "257fe59a42606015331657694ee2f7764c303071f6b7dfb312f21093f0fba182", "RAM only: bring libJit_fx2_K5.so (31680 bytes) of the start-up loader to the camera's RAM disk"),
+    "W19": ("sdboot/libJit_fx2_W19.so", "094a583ada00ae378c0de9bbeba55187294f6bd6a61ab276ce97212bf9f2bf91", "RAM only: bring libJit_fx2_J5.so (31680 bytes) of the start-up loader to the camera's RAM disk"),
+    "W20": ("sdboot/libJit_fx2_W20.so", "a15a2e773d326241efb9458cc8f9c0270f50d410237ee52b694c4bd2cf7ec196", "RAM only: bring libJit_fx2_K16.so (16824 bytes) of the start-up loader to the camera's RAM disk"),
+    "W30": ("sdboot/libJit_fx2_W30.so", "646d0b85b980be5f4463932ce99f4e717ffdacf9edb247c0662359ad815a944d", "RAM only: start the start-up loader's helper once, now, from the RAM copy (the chosen plan); no flash is written"),
+    "W40": ("sdboot/libJit_fx2_W40.so", "22d092f28ed08027095c12f89e160fd8fc2a6b313c4fad1e7001acdc0565937c", "FLASH: install the start-up loader (copies its checked files to /etc/fx2boot and writes /etc/ld.so.preload)"),
+    "W41": ("sdboot/libJit_fx2_W41.so", "dad0fb886afa0389ae0ec5476708cf352e406a9c961af8234d7e379350d3f35e", "FLASH: uninstall the start-up loader (removes /etc/ld.so.preload first, then /etc/fx2boot and earlier research builds' files)"),
+    "W42": ("sdboot/libJit_fx2_W42.so", "e61de0868667568f13d11194c33dfc93b168956c299d05fd0737dc3825fc39f0", "read-only: status of the start-up loader (what is installed, the plan, the helper's last report)"),
+    "W50": ("sdboot/libJit_fx2_W50.so", "dd1ed4f20a49f3bd5035f41b480ec39008699b2c73807796de72f908e99b3124", "RAM only: choose the helper's plan: check (read-only: reads the coprocessor and encoder sites from outside the camera application)"),
+    "W51": ("sdboot/libJit_fx2_W51.so", "c8657d7a8121f1ab984816225776ad9654d58a942b0ec6a9b0abc638fcbe4207", "RAM only: choose the helper's plan: og2560 (the 3840x2560 open gate, 23.98p/24p: L13 H5 L16 X19 S16)"),
+    "W52": ("sdboot/libJit_fx2_W52.so", "4cc617978de7310f51e55cee117d13b80bed1f89a7306ec901d37d63d6738753", "RAM only: choose the helper's plan: og2560pal (the 3840x2560 open gate on a PAL-set camera, 25p: L13 P5 L16 X19 S16)"),
+    "W53": ("sdboot/libJit_fx2_W53.so", "37e269b0890caeb288ddde4645062187862f8b4d47e600eea3d974309e884b1d", "RAM only: choose the helper's plan: squeeze (the squeezed open gate: X20 L13 L5 S16)"),
+    "W54": ("sdboot/libJit_fx2_W54.so", "8ac35a8203d95e1859339a338a6a7ef8d5963c72e2e56e6a14667ed926b98726", "RAM only: choose the helper's plan: og57 (5.7K, 5760x3840 at 300 Mbps on the 100M+ settings, 23.98p/24p: L13 K5 K16 X22 S16)"),
+    "W55": ("sdboot/libJit_fx2_W55.so", "9cfc44e0f5fbe4a3ac4c090b9087a0eead03ef6b4caf1b6f2c2dc2e6b924adc8", "RAM only: choose the helper's plan: og57pal (5.7K on a PAL-set camera, 25p: L13 J5 K16 X22 S16)"),
+    "W58": ("sdboot/libJit_fx2_W58.so", "abb19338a45e1e5740ec64b1fa648df996482d18edab94ab3c11997bec7b73cd", "FLASH (one empty file): switch the start-up hook off (/etc/fx2boot/off)"),
+    "W59": ("sdboot/libJit_fx2_W59.so", "f415a8467fe6f53bfeceef380844f27e3808f60a38f58ddbfe86261afcb446e3", "FLASH: switch the start-up hook on again (removes /etc/fx2boot/off)"),
 }
-LOADER_STAGE = ("W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W10", "W11", "W12", "W13", "W14", "W15", "W16", "W17", "W18")
+LOADER_STAGE = ("W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W10", "W11", "W12", "W13", "W14", "W15", "W16", "W17", "W18", "W19", "W20")
 LOADER_PLANS = {"check": "W50", "og2560": "W51", "og2560pal": "W52", "squeeze": "W53", "og57": "W54", "og57pal": "W55"}                                    # plan name: the step that chooses it
 LOADER_FLASH = ("W40", "W41", "W58", "W59")
 LOADER_BUILD = "fx2boot_v1"

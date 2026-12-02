@@ -50,8 +50,8 @@ KIT_STEPS = ("L13", "H5", "P5", "L5", "L16", "S16", "K5", "J5", "K16")   # the k
 # og57 / og57pal are the kit's 5.7K plans (5760x3840, 300 Mbps on the 100M and higher settings): the same order as fx2_apply.py's.
 PLANS = {"check": "X21", "og2560": "L13 H5 L16 X19 S16", "og2560pal": "L13 P5 L16 X19 S16", "squeeze": "X20 L13 L5 S16",
          "og57": "L13 K5 K16 X22 S16", "og57pal": "L13 J5 K16 X22 S16"}     # as fx2boot.sh
-PAYLOAD = ("fx2boot.sh", "fx2cp.so", "fx2hook.so", "libJit_fx2_X21.so", "libJit_fx2_X18.so", "libJit_fx2_X19.so", "libJit_fx2_X20.so",
-           "libJit_fx2_X22.so", "libJit_fx2_L13.so", "libJit_fx2_H5.so", "libJit_fx2_P5.so", "libJit_fx2_L5.so", "libJit_fx2_L16.so",
+PAYLOAD = ("fx2boot.sh", "fx2boot_coldboot.sh", "fx2cp.so", "fx2hook.so", "libJit_fx2_X21.so", "libJit_fx2_X18.so", "libJit_fx2_X19.so", "libJit_fx2_X20.so",
+           "libJit_fx2_X22.so", "libJit_fx2_X23.so", "libJit_fx2_L13.so", "libJit_fx2_H5.so", "libJit_fx2_P5.so", "libJit_fx2_L5.so", "libJit_fx2_L16.so",
            "libJit_fx2_S16.so", "libJit_fx2_K5.so", "libJit_fx2_J5.so", "libJit_fx2_K16.so")
 CTL = (("W30", "MODE_RUN", None, "RAM only: start the start-up loader's helper once, now, from the RAM copy (the chosen plan); no flash is written"),
        ("W40", "MODE_INSTALL", None, "FLASH: install the start-up loader (copies its checked files to /etc/fx2boot and writes /etc/ld.so.preload)"),
@@ -495,6 +495,8 @@ def main():
             assert b"\r" not in b, "fx2boot.sh must have LF line ends"
             for plan, steps in PLANS.items():
                 assert ('    %s) STEPS="%s" ;;' % (plan, steps)).encode() in b, "fx2boot.sh and PLANS differ for %s" % plan
+        if n == "fx2boot_coldboot.sh":
+            assert b"\r" not in b, "fx2boot_coldboot.sh must have LF line ends"
         assert len(n) < 40 and len(b) <= 256 * 1024
         rows.append('    { "%s", %d, { %s } },' % (n, len(b), c_bytes(hashlib.sha256(b).digest())))
     (HERE / "fx2boot_manifest.h").write_text(

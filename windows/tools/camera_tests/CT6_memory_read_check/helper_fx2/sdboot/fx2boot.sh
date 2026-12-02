@@ -29,10 +29,54 @@ PATH=/sbin:/bin:/usr/sbin:/usr/bin
 export PATH
 BACK=                                 # the step that puts the encoder side back, once the plan is known to have one
 
+# ---- Rules compliance (CLAUDE.md §§ 3, Rules A + B) ----
+# Two counter files on the loader's own flash partition (nflasha10, mounted rw):
+#   coldboot_nosd : consecutive cold boots with no SD card. Rule A trip at 2.
+#   attempt       : consecutive FAILED plan attempts. A successful apply clears it
+#                   synchronously; a power-switch cycle does not. Rule B trip at 3.
+# Absence = 0. Each file holds one decimal line. Writes are atomic through a
+# rename so a reader never sees a half-written line.
+CTR_DIR=/etc/fx2boot
+COLD_NOSD_CTR=$CTR_DIR/coldboot_nosd
+ATTEMPT_CTR=$CTR_DIR/attempt
+
 say() { echo "fx2boot[$N]: $*" >> $LOG; }
 restore() { [ -e $KEPT ] && [ ! -e $RES ] && mv $KEPT $RES; }
 finish() { restore; say "END: $*"; rm -f $BUSY; exit 1; }
 stop() { say "$*"; finish "nothing more is done"; }
+
+ctr_read() {
+    # $1 = path. Prints the stored non-negative integer, or 0 if absent / unreadable / corrupt.
+    [ -f "$1" ] || { echo 0; return; }
+    V=`cat "$1" 2>/dev/null`
+    case "$V" in ''|*[!0-9]*) echo 0 ;; *) echo "$V" ;; esac
+}
+ctr_write() {
+    # $1 = path, $2 = new value. Atomic rename so no reader sees a half-written line.
+    echo "$2" > "$1.new" && mv -f "$1.new" "$1"
+}
+ctr_clear() { rm -f "$1"; }
+
+# Rule A removal and Rule B removal both end here.
+# Deleting /etc/ld.so.preload (a single unlink) alone makes the next start stock;
+# the fx2boot/ sweep afterward is housekeeping and can be interrupted safely.
+self_remove() {
+    say "SELF-REMOVE: unlinking /etc/ld.so.preload"
+    rm -f /etc/ld.so.preload
+    sync 2>/dev/null
+    say "SELF-REMOVE: emptying /etc/fx2boot/"
+    for f in /etc/fx2boot/*; do
+        case "$f" in /etc/fx2boot/\*) ;; *) rm -f "$f" ;; esac
+    done
+    rmdir /etc/fx2boot 2>/dev/null
+    sync 2>/dev/null
+    say "SELF-REMOVE: done; next cold boot is stock"
+}
+
+# Rule B counter is cleared synchronously when a plan apply completes with every
+# step DONE (see the success path at the bottom of this script). An async watchdog
+# subshell does not survive the camera's power-switch (it kills user processes),
+# so the clear has to happen in this same shell, before the helper exits.
 
 # One step: load the library into a small process, keep its result, set OUT to DONE, NOTHING, READ or a word for "not done".
 step() {
@@ -131,6 +175,19 @@ case "$PLAN" in
 esac
 say "plan $PLAN: $STEPS"
 
+# ---- Rule B trip check (CLAUDE.md § 3). Done BEFORE the im.elf wait so a bricked boot does not burn 30 s before self-remove.
+# Only on plans that write (the check plan is read-only). The counter is incremented later, once the helper is committed to running steps.
+if [ "$PLAN" != check ]; then
+    [ -d $CTR_DIR ] || mkdir -p $CTR_DIR 2>/dev/null
+    ATTEMPTS=`ctr_read $ATTEMPT_CTR`
+    if [ $ATTEMPTS -ge 3 ]; then
+        say "Rule B: three uncleared helper attempts in a row — removing the loader"
+        self_remove
+        rm -f $BUSY
+        exit 0
+    fi
+fi
+
 # the camera application: exactly one process named im.elf
 i=0
 while :; do
@@ -166,8 +223,20 @@ case $PLAN in
     og57|og57pal) BACK=X23 ;;
     *) BACK=X20 ;;
 esac
+
+# ---- Rule B: attempt counter increment (CLAUDE.md § 3). The trip check ran earlier, before the im.elf wait. Here the helper is
+# committed to running steps: write-once increment, then the step loop. A FAILED plan leaves the counter set (give_up exits without
+# clearing it); three failures in a row and the next helper's trip check self-removes the loader.
+ATTEMPTS=`ctr_read $ATTEMPT_CTR`
+ctr_write $ATTEMPT_CTR $((ATTEMPTS + 1))
+say "Rule B: attempt counter -> $((ATTEMPTS + 1)) (cleared on successful apply)"
+
 for S in $STEPS; do step $S || give_up; done
 restore
+# Plan finished with every step DONE. Clear the attempt counter synchronously: we've proved the apply works, this isn't a boot loop.
+# (A post-apply crash from the applied plan is not what Rule B is for; the SD-card-out manual switch is the escape hatch for that.)
+ctr_clear $ATTEMPT_CTR
+say "Rule B: plan ok, attempt counter cleared"
 say "END: plan $PLAN, every step done"
 rm -f $BUSY
 exit 0
