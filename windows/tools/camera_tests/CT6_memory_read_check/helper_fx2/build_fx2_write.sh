@@ -71,6 +71,10 @@ for L in 16 17; do
   # address (CamNrOnOff, byte 0x1f43381). Hand-written header; the pinned libraries rebuild byte for byte from the repo's commit ccfae57.
   # Named Z16/Z17 until 2026-11-29; the public repo's pull request 18 gave Z16/Z17 to og6144tcp_fx2_v1 (the recipes below).
   "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_nrsoff_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_Y$L.so"
+  # Video NR control levers (temporal 3DNR bypass YV16/YV17, LIM28 bypass YU16/YU17, spatial+LIM28 combined YZ16/YZ17)
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_nrvoff_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_YV$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_lim28off_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_YU$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_nrslim28off_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_YZ$L.so"
 done
 for L in 19 20; do
   "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfile2560_hs_s_fx2_v2.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_L$L.so"

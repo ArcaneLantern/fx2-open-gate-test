@@ -201,10 +201,21 @@ WRITE_STEPS.update({
     "C20": ("libJit_fx2_C20.so", "49e4cd5b9ff42a32f34a3f2cb17975e2a989253b547aed61bbe87f549e289371", "put back the encoder-side design ogfile69r300m1_fx2_v4"),
     "CF19": ("libJit_fx2_CF19.so", "0b922028feb763803ec9e3325031369b8d2cac25c894b464f4e323507767d10d", "apply the classic encoder-side design ogfile69_fx2_v1 for 6.9K (205 + 4 sites: the A7 IV's ogfile69_v1 that recorded on an A7 IV, F908; the menu's bit rate, B pictures, MP4 headers 3840x2160)"),
     "CF20": ("libJit_fx2_CF20.so", "7b99d24ca74d571eda09abd4274a5898ef375e28f53efca157392866fb52e81f", "put back the encoder-side design ogfile69_fx2_v1"),
+    # Video Noise Reduction control levers (RAM words): temporal 3DNR bypass (YV), LIM28 high-ISO limiter bypass (YU),
+    # and combined spatial NR + LIM28 on shared BSS word 0x1f43380 (YZ). Y16/Y17 stays spatial NR alone (nrsoff_fx2_v1).
+    "YV16": ("libJit_fx2_YV16.so", "da30c7751684eb89954dd8aca6d356ff383613f53e9fc9e36a924830995c2d75", "apply temporal 3DNR bypass nrvoff_fx2_v1 (CamNrv mode 1: byte 0x18f6385, 0 to 1)"),
+    "YV17": ("libJit_fx2_YV17.so", "6dfc8c0d783040f716158637008880d02e188fb48362371566661634dadc6ba5", "put back temporal 3DNR bypass nrvoff_fx2_v1"),
+    "YU16": ("libJit_fx2_YU16.so", "8a287c37c1fbf7bd8a55a276e08870fab6de98d8c0f25265cd03f71b27747cd9", "apply high-ISO LIM28 spatial clamping limiter bypass lim28off_fx2_v1 (byte 0x1f43383, 0 to 1)"),
+    "YU17": ("libJit_fx2_YU17.so", "fa867cf7007406af767bb3e4ab9c6b23c2c6cf8dbf08c92dbcea9d1f6a7bfdfb", "put back high-ISO LIM28 limiter bypass lim28off_fx2_v1"),
+    "YZ16": ("libJit_fx2_YZ16.so", "e29823e45f6c685c51008ed4875df131e8d802ab9b5156bccc8104925a7639f4", "apply spatial NR (CamNrs) + LIM28 bypass together nrslim28off_fx2_v1 (0x1f43380: 00000000 to 00010001)"),
+    "YZ17": ("libJit_fx2_YZ17.so", "81dc6af3a2256d9754a17c20ef18016e37691414857ee170b176727aaff4ebc7", "put back spatial NR + LIM28 bypass nrslim28off_fx2_v1"),
 })
 
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800, "R": 4100, "O": 4200, "C": 4300}[k[0]] + int(step_level(k))
+_LVL_BASE = {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300,
+             "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600,
+             "Y": 2700, "E": 2800, "R": 4100, "O": 4200, "C": 4300, "YV": 4400, "YU": 4500, "YZ": 4600}
+LEVELS.update({k: _LVL_BASE.get(re.match(r"[A-Z]+", k).group(0), _LVL_BASE[k[0]]) + int(step_level(k))
                for k in WRITE_STEPS})
 # Pull request 19 of the public repo (a contributor's, merged 2026-11-29; folded into the map the same day, libraries byte for byte):
 # Steps that change one instruction of appFw.so's in-memory code (helper_fx2/rdhevc.c, s25hevc.c): XAVC S 4K 4:2:2 10-bit records

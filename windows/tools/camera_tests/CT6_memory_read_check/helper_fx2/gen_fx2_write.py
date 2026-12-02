@@ -139,7 +139,11 @@ SETTING = (0x18F62E8, 0x18F62EC)
 ID_ROWS = (0x24B94A0, 0x24B94A0 + 0xAD8)
 KEY_LISTS = (0x24BB4A0, 0x24BB4A0 + 0x1000)
 WORD_REGIONS = {"outsz2560_fx2_v1": ((SIZE_TABLE,), ()), "fehold_fx2_v1": ((FEHOLD_SITE,), FEHOLD_GUARDS),
-                "og57cp_fx2_v3": ((SIZE_TABLE, SETTING, ID_ROWS), ((0x18F62E0, 0x18F62F0), KEY_LISTS))}
+                "og57cp_fx2_v3": ((SIZE_TABLE, SETTING, ID_ROWS), ((0x18F62E0, 0x18F62F0), KEY_LISTS)),
+                # Video NR control levers (nrvoff_fx2_v1, lim28off_fx2_v1, nrslim28off_fx2_v1)
+                "nrvoff_fx2_v1": (((0x18F6384, 0x18F6388),), ((0x506FA6, 0x506FB4), (0x18F6380, 0x18F6384), (0x18F6388, 0x18F638C))),
+                "lim28off_fx2_v1": (((0x1F43380, 0x1F43384),), ((0x9A8164, 0x9A816C), (0x3B9E44, 0x3B9E4C), (0x3C4AE8, 0x3C4AF0))),
+                "nrslim28off_fx2_v1": (((0x1F43380, 0x1F43384),), ((0x9A8164, 0x9A816C), (0x3B9E44, 0x3B9E4C), (0x3C4AE8, 0x3C4AF0)))}
 WORD_REGIONS["ogan69cp_fx2_v1"] = WORD_REGIONS["og57cp_fx2_v3"]      # 2026-12-01: the 6.9K output size = og57cp_fx2_v3's sites with another size word
 LCD_REGIONS = HERE / "lcd_regions_fx2.json"         # written from the screen design's builder (site regions, guard-only regions)
 
@@ -285,3 +289,5 @@ if __name__ == "__main__":
     print("words header ogan69cp_fx2_v1", words_header("ogan69cp_fx2_v1"))
     for n in ("ogfile69r300m1_fx2_v4", "ogfile69_fx2_v1"):
         print("mp header", n, mp_header(n))
+    for n in ("nrvoff_fx2_v1", "lim28off_fx2_v1", "nrslim28off_fx2_v1"):
+        print("words header", n, words_header(n))
