@@ -21,7 +21,9 @@
   "W17",
   "W18",
   "W19",
-  "W20"
+  "W20",
+  "W21",
+  "W22"
  ],
  "plans": {
   "check": "X21",
@@ -29,24 +31,30 @@
   "og2560pal": "L13 P5 L16 X19 S16",
   "squeeze": "X20 L13 L5 S16",
   "og57": "L13 K5 K16 X22 S16",
-  "og57pal": "L13 J5 K16 X22 S16"
+  "og57pal": "L13 J5 K16 X22 S16",
+  "og2560dsq": "L13 H5 L16 X19 S16 U37",
+  "og2560paldsq": "L13 P5 L16 X19 S16 U37",
+  "og57dsq": "L13 K5 K16 X22 S16 U37",
+  "og57paldsq": "L13 J5 K16 X22 S16 U37",
+  "og57evf": "L13 K5 K16 X22 S16 E16",
+  "og57palevf": "L13 J5 K16 X22 S16 E16"
  },
  "files": {
   "fx2boot.sh": {
-   "sha256": "d270c24723092bde1e7654cd619c1a8b909c726aa0717199a568db5a4c4e6359",
-   "size": 12666
+   "sha256": "9ab071c9e8345966e716bfa482db3bf5148ace020a160fb700ee1f72467a0bd9",
+   "size": 16808
   },
   "fx2boot_coldboot.sh": {
-   "sha256": "e0119ff80847a66958a4dcfa0c0866ac1d9d7acf62b004c44eed91a89343c66b",
-   "size": 2921
+   "sha256": "b77fa8b25817bd1848feb76931cd7e294bd22ae7e3d299342c3adce521d5cdac",
+   "size": 3003
   },
   "fx2cp.so": {
    "sha256": "317f4264a103e66547a50c12e9e3bf460a472d4100f29b083e8edadff8246152",
    "size": 6136
   },
   "fx2hook.so": {
-   "sha256": "7b30f0690365b1c876a9c9d56e6a52ab71095c82d56ebfd58584d46ef71f2694",
-   "size": 7888
+   "sha256": "0ed4e5bba2c3c44ee9b70752a8c9e3b19001b9c21be548d314e57c1f4d5a24d1",
+   "size": 8040
   },
   "libJit_fx2_X21.so": {
    "sha256": "110f77e7c3ed59c365c04c893b7a9d9a43a6de4191a1574c34ec296cbf18e55f",
@@ -107,6 +115,14 @@
   "libJit_fx2_K16.so": {
    "sha256": "a175e9a5cf8cc3aff600051316f67146ee1eb829898d94cebef390bfbbaf4252",
    "size": 16824
+  },
+  "libJit_fx2_U37.so": {
+   "sha256": "e8737c57dc2afc403cdcaf638615011227081d36b2799ffbd896f46ee24058f6",
+   "size": 35400
+  },
+  "libJit_fx2_E16.so": {
+   "sha256": "2358983cf12c11b6d3d25a06bc0f4e926a550453a05abdc2d6b15937b9ca18dc",
+   "size": 16472
   }
  },
  "steps": {
@@ -148,15 +164,15 @@
   },
   "W1": {
    "file": "libJit_fx2_W1.so",
-   "sha256": "80aba36f975304b7463c178338ee0282d87bc2955592881add41bfcb81d9dd9c",
-   "size": 19280,
-   "what": "RAM only: bring fx2boot.sh (12666 bytes) of the start-up loader to the camera's RAM disk"
+   "sha256": "4d65b00b6117a16a5d26751c075cb19cf04aa7c5c8ec94722d18a00fe9ecf178",
+   "size": 23400,
+   "what": "RAM only: bring fx2boot.sh (16808 bytes) of the start-up loader to the camera's RAM disk"
   },
   "W2": {
    "file": "libJit_fx2_W2.so",
-   "sha256": "d96391650db960bca6fa12e6986202699ca7efdc9ef4f6a5c406f3852079cd5b",
-   "size": 9536,
-   "what": "RAM only: bring fx2boot_coldboot.sh (2921 bytes) of the start-up loader to the camera's RAM disk"
+   "sha256": "138156e2e1e661b36dda094372a5f21896ccf109162b728bd63c77444cc5dc62",
+   "size": 9640,
+   "what": "RAM only: bring fx2boot_coldboot.sh (3003 bytes) of the start-up loader to the camera's RAM disk"
   },
   "W3": {
    "file": "libJit_fx2_W3.so",
@@ -166,9 +182,9 @@
   },
   "W4": {
    "file": "libJit_fx2_W4.so",
-   "sha256": "ee05f379a7e476838105700dff3c08034c327c0f252f3cd0251fa8db19e5a706",
-   "size": 14376,
-   "what": "RAM only: bring fx2hook.so (7888 bytes) of the start-up loader to the camera's RAM disk"
+   "sha256": "1723df81124be226acceffd830cc87c0b2374281911a038acdb16777f6f0d51f",
+   "size": 14600,
+   "what": "RAM only: bring fx2hook.so (8040 bytes) of the start-up loader to the camera's RAM disk"
   },
   "W5": {
    "file": "libJit_fx2_W5.so",
@@ -266,16 +282,28 @@
    "size": 23408,
    "what": "RAM only: bring libJit_fx2_K16.so (16824 bytes) of the start-up loader to the camera's RAM disk"
   },
+  "W21": {
+   "file": "libJit_fx2_W21.so",
+   "sha256": "64c57d0fba92fe22d0e21753daeefd64c5a4bfe5eb35c04e11b863036b47e9f1",
+   "size": 41984,
+   "what": "RAM only: bring libJit_fx2_U37.so (35400 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W22": {
+   "file": "libJit_fx2_W22.so",
+   "sha256": "51158436c5a2beb01ed18fbb1a53a0fad78da66f3e3f5ef72c374ca770849981",
+   "size": 23056,
+   "what": "RAM only: bring libJit_fx2_E16.so (16472 bytes) of the start-up loader to the camera's RAM disk"
+  },
   "W30": {
    "file": "libJit_fx2_W30.so",
-   "sha256": "646d0b85b980be5f4463932ce99f4e717ffdacf9edb247c0662359ad815a944d",
-   "size": 12056,
+   "sha256": "df85c8f5e16fa986892caf089d364194d8bdc3b7db4fdeed2c66369561f9a5b6",
+   "size": 12064,
    "what": "RAM only: start the start-up loader's helper once, now, from the RAM copy (the chosen plan); no flash is written"
   },
   "W40": {
    "file": "libJit_fx2_W40.so",
-   "sha256": "22d092f28ed08027095c12f89e160fd8fc2a6b313c4fad1e7001acdc0565937c",
-   "size": 15224,
+   "sha256": "2900334af8735ee2c2a6912897f49a69fa1ede31aa63397d8dd9549f810743dd",
+   "size": 15248,
    "what": "FLASH: install the start-up loader (copies its checked files to /etc/fx2boot and writes /etc/ld.so.preload)"
   },
   "W41": {
@@ -286,8 +314,8 @@
   },
   "W42": {
    "file": "libJit_fx2_W42.so",
-   "sha256": "e61de0868667568f13d11194c33dfc93b168956c299d05fd0737dc3825fc39f0",
-   "size": 25448,
+   "sha256": "492f436e2ae961cecbb19c7f9826f34e9a8b8774a40094d8e2ec60febce66373",
+   "size": 25512,
    "what": "read-only: status of the start-up loader (what is installed, the plan, the helper's last report)"
   },
   "W50": {
@@ -298,14 +326,14 @@
   },
   "W51": {
    "file": "libJit_fx2_W51.so",
-   "sha256": "c8657d7a8121f1ab984816225776ad9654d58a942b0ec6a9b0abc638fcbe4207",
-   "size": 5192,
+   "sha256": "2d785bae4811e7940a404dd1a8db2dc590546022bb7cfc28b8bc4cf8b6315ab8",
+   "size": 5648,
    "what": "RAM only: choose the helper's plan: og2560 (the 3840x2560 open gate, 23.98p/24p: L13 H5 L16 X19 S16)"
   },
   "W52": {
    "file": "libJit_fx2_W52.so",
-   "sha256": "4cc617978de7310f51e55cee117d13b80bed1f89a7306ec901d37d63d6738753",
-   "size": 5192,
+   "sha256": "957be0d247437ec04dcfbb1bf018294db10f5c83858a5d51083b63ad6f616d7e",
+   "size": 5664,
    "what": "RAM only: choose the helper's plan: og2560pal (the 3840x2560 open gate on a PAL-set camera, 25p: L13 P5 L16 X19 S16)"
   },
   "W53": {
@@ -316,14 +344,14 @@
   },
   "W54": {
    "file": "libJit_fx2_W54.so",
-   "sha256": "8ac35a8203d95e1859339a338a6a7ef8d5963c72e2e56e6a14667ed926b98726",
-   "size": 5160,
+   "sha256": "813d4bcf6c2b05b198837b8a709d714c88a4e4433bc59547f146a1dad87ebc28",
+   "size": 5616,
    "what": "RAM only: choose the helper's plan: og57 (5.7K, 5760x3840 at 300 Mbps on the 100M+ settings, 23.98p/24p: L13 K5 K16 X22 S16)"
   },
   "W55": {
    "file": "libJit_fx2_W55.so",
-   "sha256": "9cfc44e0f5fbe4a3ac4c090b9087a0eead03ef6b4caf1b6f2c2dc2e6b924adc8",
-   "size": 5208,
+   "sha256": "08ff2783b2367ffc5a59ab4ffea230a546e401fe7d34c792cc9a7289ec257577",
+   "size": 5664,
    "what": "RAM only: choose the helper's plan: og57pal (5.7K on a PAL-set camera, 25p: L13 J5 K16 X22 S16)"
   },
   "W58": {
@@ -337,6 +365,42 @@
    "sha256": "f415a8467fe6f53bfeceef380844f27e3808f60a38f58ddbfe86261afcb446e3",
    "size": 4552,
    "what": "FLASH: switch the start-up hook on again (removes /etc/fx2boot/off)"
+  },
+  "W60": {
+   "file": "libJit_fx2_W60.so",
+   "sha256": "3ec62778b0b52255919919c2683e5fd79664ea738fe112e94036e549b6470b9a",
+   "size": 5192,
+   "what": "RAM only: choose the helper's plan: og2560dsq (og2560 + the De-Squeeze Display menu dsqmenu_fx2_v1: L13 H5 L16 X19 S16 U37)"
+  },
+  "W61": {
+   "file": "libJit_fx2_W61.so",
+   "sha256": "3bfda19ae9a3a4c619048fd582cb32061e643c8a08ce4e76183b2a664c519b26",
+   "size": 5272,
+   "what": "RAM only: choose the helper's plan: og2560paldsq (og2560pal + the De-Squeeze Display menu: L13 P5 L16 X19 S16 U37)"
+  },
+  "W62": {
+   "file": "libJit_fx2_W62.so",
+   "sha256": "b612aee45feb807dd730ab32f450cf43c5f3b9ca277a2a7501e97fa0383acbc8",
+   "size": 5208,
+   "what": "RAM only: choose the helper's plan: og57dsq (og57 + the De-Squeeze Display menu: L13 K5 K16 X22 S16 U37)"
+  },
+  "W63": {
+   "file": "libJit_fx2_W63.so",
+   "sha256": "566006137051beb933f162ce123807438c82fb7c6f2d5110a45bc90d6ca349b5",
+   "size": 5208,
+   "what": "RAM only: choose the helper's plan: og57paldsq (og57pal + the De-Squeeze Display menu: L13 J5 K16 X22 S16 U37)"
+  },
+  "W64": {
+   "file": "libJit_fx2_W64.so",
+   "sha256": "24cd6db9e77f7f0f2c067bfa9f6e8b1b3cf7c5d0cbee0e1ac5ec17024724e8e6",
+   "size": 5208,
+   "what": "RAM only: choose the helper's plan: og57evf (og57 + the viewfinder at 3:2 through De-Squeeze Display 1.3x, E16: L13 K5 K16 X22 S16 E16)"
+  },
+  "W65": {
+   "file": "libJit_fx2_W65.so",
+   "sha256": "22c3e0109d57dabb2d25734cde759ff9b59701d003db6d81b77fef54785f9c7e",
+   "size": 5208,
+   "what": "RAM only: choose the helper's plan: og57palevf (og57pal + the viewfinder at 3:2, E16: L13 J5 K16 X22 S16 E16)"
   }
  }
 }

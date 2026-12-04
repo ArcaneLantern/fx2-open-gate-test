@@ -25,9 +25,9 @@ ctr_read() {
     case "$V" in ''|*[!0-9]*) echo 0 ;; *) echo "$V" ;; esac
 }
 ctr_write() {
-    echo "$2" > "$1.new" && mv -f "$1.new" "$1"
+    echo "$2" > "$1.new" && mv -f "$1.new" "$1" && sync 2>/dev/null     # 2026-12-04: flushed, as in fx2boot.sh
 }
-ctr_clear() { rm -f "$1"; }
+ctr_clear() { rm -f "$1"; sync 2>/dev/null; }
 
 # Rule A removal: same order as the main helper. The single unlink of /etc/ld.so.preload makes the next cold boot stock;
 # the fx2boot/ sweep afterward is housekeeping.
