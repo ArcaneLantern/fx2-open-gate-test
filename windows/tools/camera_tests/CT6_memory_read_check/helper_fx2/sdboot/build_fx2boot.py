@@ -43,16 +43,23 @@ MP_DESIGN_H = "expected_mp_ogfile2560_hs_s_fx2_v2.h"       # the kit's L19
 # X22: the kit's K19 (the 5.7K encoder side, 300 Mbps, MP4 headers at 5760x3840) built for a process outside the camera application.
 # Its own design header, so it never shares a table with X19's 4K one (382 sites here against 151).
 MP_DESIGN57_H = "expected_mp_ogfile57r300m1_fx2_v4.h"     # the kit's K19
-KIT_STEPS = ("L13", "H5", "P5", "L5", "L16", "S16", "K5", "J5", "K16")   # the kit's own libraries the helper runs
+KIT_STEPS = ("L13", "H5", "P5", "L5", "L16", "S16", "K5", "J5", "K16", "E16")   # the kit's own libraries the helper runs
 # The `check` plan is X21 alone: the kit's read-only check built to run from outside the camera application (GitHub issue #16). It
 # replaces "check X18", which said NOT READY from outside because the check looked for libmpr.so in its own process. X18 is kept in the
 # build (the encoder side's read-only verdict on its own), but no plan uses it.
 # og57 / og57pal are the kit's 5.7K plans (5760x3840, 300 Mbps on the 100M and higher settings): the same order as fx2_apply.py's.
 PLANS = {"check": "X21", "og2560": "L13 H5 L16 X19 S16", "og2560pal": "L13 P5 L16 X19 S16", "squeeze": "X20 L13 L5 S16",
-         "og57": "L13 K5 K16 X22 S16", "og57pal": "L13 J5 K16 X22 S16"}     # as fx2boot.sh
-PAYLOAD = ("fx2boot.sh", "fx2cp.so", "fx2hook.so", "libJit_fx2_X21.so", "libJit_fx2_X18.so", "libJit_fx2_X19.so", "libJit_fx2_X20.so",
-           "libJit_fx2_X22.so", "libJit_fx2_L13.so", "libJit_fx2_H5.so", "libJit_fx2_P5.so", "libJit_fx2_L5.so", "libJit_fx2_L16.so",
-           "libJit_fx2_S16.so", "libJit_fx2_K5.so", "libJit_fx2_J5.so", "libJit_fx2_K16.so")
+         "og57": "L13 K5 K16 X22 S16", "og57pal": "L13 J5 K16 X22 S16",
+         # 2026-12-02: the De-Squeeze Display menu (kit 1.0, U37, dsqmenu_fx2_v1) added to each open-gate plan as the last step.
+         # fx2_apply.py --dsq-menu: "U37 drives the preview lines S16 sets up, so with --dsq-menu it goes last, after S16".
+         "og2560dsq": "L13 H5 L16 X19 S16 U37", "og2560paldsq": "L13 P5 L16 X19 S16 U37",
+         "og57dsq": "L13 K5 K16 X22 S16 U37", "og57paldsq": "L13 J5 K16 X22 S16 U37",
+         # 2026-12-04: 5.7K with the viewfinder at its true 3:2 shape (E16, dsq32_fx2_v1, public repo 8564d97): E16 sets S16's De-Squeeze
+         # Display 1.3x words to 3:2, so with 1.3x set both screens show the whole frame unsqueezed. Display only. E16 goes after S16.
+         "og57evf": "L13 K5 K16 X22 S16 E16", "og57palevf": "L13 J5 K16 X22 S16 E16"}     # as fx2boot.sh
+PAYLOAD = ("fx2boot.sh", "fx2boot_coldboot.sh", "fx2cp.so", "fx2hook.so", "libJit_fx2_X21.so", "libJit_fx2_X18.so", "libJit_fx2_X19.so", "libJit_fx2_X20.so",
+           "libJit_fx2_X22.so", "libJit_fx2_X23.so", "libJit_fx2_L13.so", "libJit_fx2_H5.so", "libJit_fx2_P5.so", "libJit_fx2_L5.so", "libJit_fx2_L16.so",
+           "libJit_fx2_S16.so", "libJit_fx2_K5.so", "libJit_fx2_J5.so", "libJit_fx2_K16.so", "libJit_fx2_U37.so", "libJit_fx2_E16.so")
 CTL = (("W30", "MODE_RUN", None, "RAM only: start the start-up loader's helper once, now, from the RAM copy (the chosen plan); no flash is written"),
        ("W40", "MODE_INSTALL", None, "FLASH: install the start-up loader (copies its checked files to /etc/fx2boot and writes /etc/ld.so.preload)"),
        ("W41", "MODE_UNINSTALL", None, "FLASH: uninstall the start-up loader (removes /etc/ld.so.preload first, then /etc/fx2boot and earlier research builds' files)"),
@@ -64,7 +71,13 @@ CTL = (("W30", "MODE_RUN", None, "RAM only: start the start-up loader's helper o
        ("W54", "MODE_PLAN", "og57", "RAM only: choose the helper's plan: og57 (5.7K, 5760x3840 at 300 Mbps on the 100M+ settings, 23.98p/24p: L13 K5 K16 X22 S16)"),
        ("W55", "MODE_PLAN", "og57pal", "RAM only: choose the helper's plan: og57pal (5.7K on a PAL-set camera, 25p: L13 J5 K16 X22 S16)"),
        ("W58", "MODE_OFF", None, "FLASH (one empty file): switch the start-up hook off (/etc/fx2boot/off)"),
-       ("W59", "MODE_ON", None, "FLASH: switch the start-up hook on again (removes /etc/fx2boot/off)"))
+       ("W59", "MODE_ON", None, "FLASH: switch the start-up hook on again (removes /etc/fx2boot/off)"),
+       ("W60", "MODE_PLAN", "og2560dsq", "RAM only: choose the helper's plan: og2560dsq (og2560 + the De-Squeeze Display menu dsqmenu_fx2_v1: L13 H5 L16 X19 S16 U37)"),
+       ("W61", "MODE_PLAN", "og2560paldsq", "RAM only: choose the helper's plan: og2560paldsq (og2560pal + the De-Squeeze Display menu: L13 P5 L16 X19 S16 U37)"),
+       ("W62", "MODE_PLAN", "og57dsq", "RAM only: choose the helper's plan: og57dsq (og57 + the De-Squeeze Display menu: L13 K5 K16 X22 S16 U37)"),
+       ("W63", "MODE_PLAN", "og57paldsq", "RAM only: choose the helper's plan: og57paldsq (og57pal + the De-Squeeze Display menu: L13 J5 K16 X22 S16 U37)"),
+       ("W64", "MODE_PLAN", "og57evf", "RAM only: choose the helper's plan: og57evf (og57 + the viewfinder at 3:2 through De-Squeeze Display 1.3x, E16: L13 K5 K16 X22 S16 E16)"),
+       ("W65", "MODE_PLAN", "og57palevf", "RAM only: choose the helper's plan: og57palevf (og57pal + the viewfinder at 3:2, E16: L13 J5 K16 X22 S16 E16)"))
 
 APP_HELPERS = r'''/* ---- FX2 start-up loader, "outside" build (helper_fx2/sdboot/build_fx2boot.py). This library does NOT run inside the camera application: it
  * finds the one process named APP_COMM and reaches that process's MP_LIB through /proc/<pid>/maps and /proc/<pid>/mem, where the kit's level
@@ -495,6 +508,8 @@ def main():
             assert b"\r" not in b, "fx2boot.sh must have LF line ends"
             for plan, steps in PLANS.items():
                 assert ('    %s) STEPS="%s" ;;' % (plan, steps)).encode() in b, "fx2boot.sh and PLANS differ for %s" % plan
+        if n == "fx2boot_coldboot.sh":
+            assert b"\r" not in b, "fx2boot_coldboot.sh must have LF line ends"
         assert len(n) < 40 and len(b) <= 256 * 1024
         rows.append('    { "%s", %d, { %s } },' % (n, len(b), c_bytes(hashlib.sha256(b).digest())))
     (HERE / "fx2boot_manifest.h").write_text(

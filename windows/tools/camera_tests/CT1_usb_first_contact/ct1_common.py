@@ -212,7 +212,10 @@ def ioreg_sony_devices():
     interfaces, and the whole disks under the device (the memory card in Mass Storage mode). Read-only.
 
     `ioreg -r` lists only the outermost matches, so a camera behind a hub or dock sits inside the hub's entry:
-    the whole tree is searched."""
+    the whole tree is searched.
+
+    macOS 26.2 returns an empty plist for `ioreg -a -r -c IOUSBHostDevice -l` (regression; `-a` output is broken
+    for the -r -c combo). When that happens we parse the text form of the same query instead."""
     try:
         out = subprocess.run(["ioreg", "-a", "-r", "-c", "IOUSBHostDevice", "-l"], capture_output=True, timeout=60).stdout
         tops = plistlib.loads(out) if out.strip() else []
@@ -229,6 +232,42 @@ def ioreg_sony_devices():
                      "class": ",".join(str(i.get("bInterfaceClass")) for i in interfaces) or None,
                      "name": dev.get("USB Product Name"), "service": ",".join(dict.fromkeys(drivers)) or "none", "status": None,
                      "disks": sorted(disks)})
+    if not rows:                                 # macOS 26.2 fallback: parse text ioreg
+        rows = _ioreg_sony_devices_text()
+    return rows
+
+
+def _ioreg_sony_devices_text():
+    """Fallback for macOS 26.2 where `ioreg -a` returns an empty plist. Parses the text form of the same query."""
+    import re
+    try:
+        out = subprocess.run(["ioreg", "-r", "-l", "-c", "IOUSBHostDevice"], capture_output=True, text=True, timeout=60).stdout
+    except Exception as exc:
+        return [{"error": str(exc)}]
+    # Split into device blocks on each `+-o ...  <class IOUSBHostDevice`
+    blocks = re.split(r"(?=\+-o [^\n]*<class IOUSBHostDevice)", out)
+    rows = []
+    for b in blocks:
+        if '"idVendor" = %d' % SONY_VID not in b:
+            continue
+        name = (re.search(r'"USB Product Name" = "([^"]+)"', b) or [None, None])[1]
+        pid_m = re.search(r'"idProduct" = (\d+)', b)
+        loc_m = re.search(r'"locationID" = (\d+)', b)
+        pid = int(pid_m.group(1)) if pid_m else 0
+        loc = int(loc_m.group(1)) if loc_m else 0
+        # Interface classes (`bInterfaceClass` on IOUSBHostInterface children)
+        iface_classes = re.findall(r'"bInterfaceClass" = (\d+)', b)
+        # Driver names attached below the interfaces (IOUSBMassStorageInterfaceNub, IOUSBHostHIDDevice, etc.)
+        driver_matches = re.findall(r'<class (IOUSBMassStorage\w*|IOUSBHostHID\w*|IOAudio\w*|IOUSBHost\w*Device)', b)
+        drivers = list(dict.fromkeys(driver_matches))
+        # Whole-disk BSD names (the memory card in MSC mode)
+        disks = sorted(set(re.findall(r'"BSD Name" = "(disk\d+)"', b)))
+        rows.append({"instance_id": "USB %04X:%04X at 0x%08x" % (SONY_VID, pid, loc),
+                     "class": ",".join(iface_classes) or None,
+                     "name": name,
+                     "service": ",".join(drivers) or "none",
+                     "status": None,
+                     "disks": disks})
     return rows
 
 

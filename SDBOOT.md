@@ -235,5 +235,61 @@ battery pull returns the camera to stock.
   proceeds with its own line, and `run now` with no card proceeds. Run on a camera as part of step 3 (it stopped the helper when the
   card was out).
 
+## Self-protection: Rules A + B (2026-12-02)
+
+Added after a brick in 2026-11-28 (the `CLOCK_MONOTONIC` underflow in the shipped `boot_start`, now replaced in HEAD with
+`/sys/kernel/debug/suspend_stats`). That brick needed a hardware recovery route — see `docs/FX2_UNBRICK_PICO.md`. To make
+boot-loop recovery self-service from now on, the loader carries two shell-side counters that trip the helper into self-removal
+when it sees the symptoms of a loop. Both counters live on the loader's own flash partition (`/etc/fx2boot/coldboot_nosd` for Rule
+A, `/etc/fx2boot/attempt` for Rule B), one decimal digit, atomic rename writes; absence = 0. A self-remove unlinks
+`/etc/ld.so.preload` first and then empties `/etc/fx2boot/`, so the next cold boot is stock.
+
+**Rule A — two cold boots in a row with no SD card.** Intent: if the camera is cold-booted twice back-to-back with no SD card in,
+the loader is unwelcome and removes itself. Script `fx2boot_coldboot.sh` is shipped and tested in emulation (`emu/emu_fx2boot.py`
+scenarios E1–E3). *Hook integration pending:* `fx2hook.c` does not yet fork `fx2boot_coldboot.sh` on `n==0`. As of 2026-12-02 Rule
+A is dead code in the field. The main-helper's warm-boot SD-card gate (nothing-applied with no card) is independent and already
+live.
+
+**Rule B — three consecutive failed plan applies.** Live on the warm-boot path. The counter has a simple contract:
+
+1. On entry, before any plan work, if counter ≥ 3: unlink `/etc/ld.so.preload`, empty `/etc/fx2boot/`, exit.
+2. Before running steps: counter += 1 (atomic write).
+3. All steps DONE: counter cleared to 0 synchronously in the same shell, before `END`.
+4. Any step failed (`give_up`): counter stays at its incremented value.
+
+A successful apply always resets to 0. The trip only fires after three consecutive failures. An earlier design used an async
+subshell watchdog that cleared the counter after 15 s of `im.elf` uptime — that version was tested on the camera and promptly
+tripped under normal use, because the FX2's power-switch cycle kills user-mode processes and the watchdog never ran. The
+synchronous clear-on-success design does not depend on anything surviving the power-switch.
+
+Confirmed live on an FX2 1.01 (2026-12-02):
+
+```
+fx2boot[1]: no SD card: switch is off, nothing is applied
+fx2boot[2]: SD card present: the switch is on
+fx2boot[2]: plan og57: L13 K5 K16 X22 S16
+fx2boot[2]: Rule B: attempt counter -> 1 (cleared on successful apply)
+fx2boot[2]: L13 / K5 / K16 / X22 / S16: all DONE
+fx2boot[2]: Rule B: plan ok, attempt counter cleared
+fx2boot[2]: END: plan og57, every step done
+```
+
+Rule B's trip-and-self-remove path has also been seen on the camera: a build with a bad watchdog accumulated a counter of 3 under
+normal power-switch use and the helper removed `/etc/ld.so.preload` and its folder cleanly, returning the camera to stock on the
+next cold boot. Both the apply-and-clear and the trip-and-remove paths are now exercised in the field.
+
+**Known limitation (kit-level, not addressable in fx2boot.sh):** the kit's L13 step is not idempotent across the FX2's power-switch
+cycle. The main processor keeps its state across a power-switch (only the image processor resets), so the dmm records L13 writes
+on the first boot block the next apply with `!! a unit of key 0x0000057f exists: a block is divided from the present records`.
+With Rule B active, this means three consecutive power-switch cycles without a battery pull will fail L13 three times and the
+loader self-removes. Users should **pull the battery** between loader applies, or **remove the SD card** (the loader's on/off
+switch) when they want to toggle the mode without a battery pull. Fixing L13's idempotency is upstream kit work.
+
+**X23 put-back bug (fixed 2026-12-02):** `libJit_fx2_X23.so` was built but not in `PAYLOAD`, so an installed loader could not do
+the 5.7K encoder put-back on plan failure. `fx2boot.sh`'s BACK logic for og57/og57pal selects X23, and the file was absent on
+flash; the log showed `X23: /etc/fx2boot/libJit_fx2_X23.so is absent` and the encoder stayed half-applied. `X23` is now in
+`PAYLOAD` and installs to `/etc/fx2boot/` alongside X22.
+
 The full notes, with the evidence for each statement, are `a7iv_map\modding\FX2_SDBOOT.md` in the author's map; the sources and
-the emulation are in `windows/tools/camera_tests/CT6_memory_read_check/helper_fx2/sdboot/`.
+the emulation are in `windows/tools/camera_tests/CT6_memory_read_check/helper_fx2/sdboot/`. Rules A + B design detail is in
+`windows/tools/camera_tests/CT6_memory_read_check/helper_fx2/sdboot/SDBOOT_RULES_COMPLIANCE_DESIGN.md`.

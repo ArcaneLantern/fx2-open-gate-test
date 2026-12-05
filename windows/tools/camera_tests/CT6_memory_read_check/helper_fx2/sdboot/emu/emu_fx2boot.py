@@ -713,6 +713,108 @@ def test_helper(pins):
     app.stop()
 
 
+def test_rules_compliance(pins):
+    """CLAUDE.md §§ Rule A (cold-boot, no-SD counter -> self-remove) + Rule B (helper attempt counter -> self-remove)."""
+    print("== E: SD-loader rules compliance (Rule A cold-boot path, Rule B helper trip)")
+
+    # The cold-boot helper is not in pins.json yet (it's new; pins regeneration is a Windows step).
+    # For the emu it is dropped into /etc/fx2boot/ by hand after the install step.
+    if not (SD / "fx2boot_coldboot.sh").is_file():
+        ok(False, "fx2boot_coldboot.sh is missing on disk")
+        return
+
+    ATT = SYS / "etc/fx2boot/attempt"
+    CNT = SYS / "etc/fx2boot/coldboot_nosd"
+    PRE = SYS / "etc/ld.so.preload"
+    CB = SYS / "etc/fx2boot/fx2boot_coldboot.sh"
+    LOG = SYS / "tmp_wbshd/fx2boot.log"
+
+    def install_rules():
+        reset_camera()
+        power_on(1)
+        (SYS / "tmp_wbshd/fx2boot.g1").write_bytes(b"")
+        install_files("og2560")
+        (SYS / "tmp_wbshd/fx2boot.g1").unlink()
+        shutil.copy(SD / "fx2boot_coldboot.sh", CB)
+        os.chmod(CB, 0o755)
+
+    def clear_log_and_counters():
+        for p in (ATT, CNT, LOG):
+            if p.exists():
+                p.unlink()
+
+    def sd_in():
+        (SYS / "dev/mmcb1").write_bytes(b"")
+        (SYS / "dev/mmcb").write_bytes(b"")
+
+    def sd_out():
+        for n in ("dev/mmcb1", "dev/mmcb"):
+            p = SYS / n
+            if p.exists():
+                p.unlink()
+
+    def ctr_val(p):
+        if not p.is_file():
+            return 0
+        v = p.read_text(errors="replace").strip()
+        return int(v) if v.isdigit() else -1
+
+    def run_coldboot():
+        return cam("/bin/busybox sh /etc/fx2boot/fx2boot_coldboot.sh /etc/fx2boot", timeout=30)
+
+    # E1: cold boot, no SD, counter 0 -> counter 1; loader intact
+    install_rules()
+    clear_log_and_counters()
+    sd_out()
+    r = run_coldboot()
+    log = LOG.read_text() if LOG.is_file() else ""
+    ok(r.returncode == 0 and ctr_val(CNT) == 1 and PRE.is_file() and CB.is_file()
+       and "first cold boot with no SD card" in log and "SELF-REMOVE" not in log,
+       "E1: cold boot, no SD, counter 0 -> 1; ld.so.preload and /etc/fx2boot/ untouched")
+
+    # E2: cold boot, no SD, counter 1 -> Rule A trip, self-remove
+    install_rules()
+    clear_log_and_counters()
+    CNT.write_text("1\n")
+    sd_out()
+    r = run_coldboot()
+    log = LOG.read_text() if LOG.is_file() else ""
+    ok(r.returncode == 0 and not PRE.exists() and not (SYS / "etc/fx2boot").exists()
+       and "Rule A trips, self-removing" in log
+       and "unlinking /etc/ld.so.preload" in log and "next cold boot is stock" in log,
+       "E2: cold boot, no SD, counter 1 -> Rule A: /etc/ld.so.preload unlinked, /etc/fx2boot/ gone")
+
+    # E3: cold boot, SD present with a stale counter -> counter cleared, loader intact
+    install_rules()
+    clear_log_and_counters()
+    CNT.write_text("1\n")
+    sd_in()
+    r = run_coldboot()
+    log = LOG.read_text() if LOG.is_file() else ""
+    ok(r.returncode == 0 and not CNT.exists() and PRE.is_file() and CB.is_file()
+       and "SD present; clearing cold_nosd counter" in log and "SELF-REMOVE" not in log,
+       "E3: cold boot, SD present, stale counter: cleared; loader intact")
+    sd_out()
+
+    # E4: suspend-resume helper, attempt counter already at 2 -> Rule B trips BEFORE the im.elf wait, self-remove
+    # The restructured trip check in fx2boot.sh runs after plan validation and before im.elf; no fake_im needed.
+    install_rules()
+    clear_log_and_counters()
+    ATT.write_text("2\n")
+    sd_in()
+    power_on(1)
+    # power-on 1 (N=1), fresh build. The helper reaches the trip check, self-removes and exits.
+    build = pins["build"]
+    r = cam("/bin/busybox sh /etc/fx2boot/fx2boot.sh /etc/fx2boot 1 %s" % build, timeout=30)
+    log = LOG.read_text() if LOG.is_file() else ""
+    ok(r.returncode == 0 and not PRE.exists() and not (SYS / "etc/fx2boot").exists()
+       and "Rule B: two uncleared helper attempts in a row" in log
+       and "SELF-REMOVE: unlinking /etc/ld.so.preload" in log
+       and "the camera application (im.elf) was not found in 30 s" not in log,
+       "E4: suspend-resume, attempt=2 -> Rule B trip before im.elf wait; loader self-removed")
+    sd_out()
+
+
 def main():
     if "--inside" not in sys.argv:
         if not (HERE / "out/model_S16.json").is_file():
@@ -735,6 +837,8 @@ def main():
             test_hook(pins)
         if not only or "D" in only:
             test_helper(pins)
+        if not only or "E" in only:
+            test_rules_compliance(pins)
     finally:
         sh(["pkill", "-f", "fake_im.py"])
     bad = [t for good, t in results if not good]
