@@ -223,6 +223,9 @@ STEPS["xml3x2-putback"] = ("x20",)
 STEPS["cardspeed400-check"] = ("c36",)
 STEPS["cardspeed400"] = ("c36", "c37")
 STEPS["cardspeed400-putback"] = ("c38",)
+# 4-Axis Anamorphic IBIS Roll Lock (ibisroll_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+STEPS["ibisroll"] = ("i16",)
+STEPS["ibisroll-putback"] = ("i17",)
 HEVC_STEPS, HEVC_PUTBACK = ("rdD", "s25D"), ("s25E", "rdE")
 PAL_ONLY_FORMS = tuple(BEYOND) + ("hevc25", "putback-hevc25") + tuple("putback-" + f[2:] for f in BEYOND)
 # the forms --hevc25 goes with: a state with an encoder step and the screen step, or its put back (4:2:0 8-bit sizes stay AVC: the word only
@@ -756,6 +759,7 @@ def main():
                                                          "De-Squeeze Display 1.3x shows 1.5:1, so with 1.3x set the 4:3 viewfinder shows the whole 3:2 frame at "
                                                          "its true shape; with a put back form: E17 first. Not with --dsq-menu")
     ap.add_argument("--ddxbase", action="store_true", help="append open-gate dead/hot-pixel BASE DDX lookup fix (d16, e16; put back e17, d17 first). OFFLINE-EMULATED ONLY")
+    ap.add_argument("--ibisroll", action="store_true", help="append 4-axis Anamorphic IBIS Roll Lock (i16; put back i17 first). OFFLINE-EMULATED ONLY")
     ap.add_argument("--hevc25", action="store_true", help="PAL only: two more steps (rdD, s25D) that change two instructions of the camera application's code so "
                                                           "that XAVC S 4K 25p 4:2:2 10-bit records HEVC (H.265) instead of AVC; with a put back form: their put "
                                                           "back first (s25E, rdE). Goes with " + ", ".join(HEVC25_FORMS[:6]) + " and the put backs (hevc25p.md)")
@@ -850,7 +854,7 @@ def main():
             raise SystemExit("--dsq-menu goes with a form that has the screen step S16 (apply, screen, squeeze, og2560, og57, og2560si, og57si) or "
                              "its put back S17 (putback, screen-putback, putback-2560, putback-57 and the S-I put backs), not with --no-screen: the "
                              "menu drives the preview lines S16 sets up. Nothing was sent.")
-    applying = a.what in ("apply", "screen", "nr-off", "play57", "ddxbase", "xml3x2", "cardspeed400") + TESTS
+    applying = a.what in ("apply", "screen", "nr-off", "play57", "ddxbase", "xml3x2", "cardspeed400", "ibisroll") + TESTS
     closing = a.what in ("apply", "screen") + TESTS
     any_nr = a.nr_off or a.nrs_off or a.lim28_off
     if a.what in NR_STATES:
@@ -862,6 +866,10 @@ def main():
         if a.what in ("ddxbase", "ddxbase-putback"):
             raise SystemExit("Do not combine --ddxbase with standalone %s. Nothing was sent." % a.what)
         steps = steps + DDX_STEPS if applying else DDX_PUTBACK + steps
+    if a.ibisroll:
+        if a.what in ("ibisroll", "ibisroll-putback"):
+            raise SystemExit("Do not combine --ibisroll with standalone %s. Nothing was sent." % a.what)
+        steps = steps + ("i16",) if applying else ("i17",) + steps
     for k in steps:                                  # every library must be the pinned one before anything starts
         name, sha = fx2_run.PINS[k][:2]              # (a write step's PINS entry is its file and SHA-256; so is an app-code step's)
         p = fx2_run.S3 / name
@@ -885,6 +893,8 @@ def main():
     say("This WRITES into the running camera's memory (not its firmware%s)." % (", not its settings" if CLEAR57 not in steps else ""))
     if CLEAR57 in steps and a.what != CLEAR57_FORM:
         say("  Its last step (UC16) looks at one setting that the camera saves, which the 5.7K-family steps of kits before 1.4 left at 3, and puts it back to 0.")
+    if "d16" in steps:
+        say("  ddxbase_fx2_v1 is OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
     if "d16" in steps:
         say("  ddxbase_fx2_v1 is OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
     if "d16" in steps:
