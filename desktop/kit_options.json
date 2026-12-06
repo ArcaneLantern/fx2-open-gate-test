@@ -386,6 +386,20 @@
     "--lim28-off"
    ],
    "text": "Put spatial NR and high-ISO LIM28 limiter back to stock (YZ17)."
+  },
+  {
+   "name": "Open-gate hot/dead-pixel fix (ddxbase_fx2_v1, offline-emulated)",
+   "args": [
+    "ddxbase"
+   ],
+   "text": "OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE. Redirects open-gate (0x08c0/0x28c0/0x0880 PAL/0x2880/0x0820/0x2820, h > 2408) DDX lookups to Sony's full-sensor 0x8000 BASE entry (d16 cave + e16 atomic commit)."
+  },
+  {
+   "name": "Put back open-gate hot/dead-pixel fix",
+   "args": [
+    "ddxbase-putback"
+   ],
+   "text": "Restores the atomic commit word at 0x00950b70 first (e17), then zeros the 29-word cave (d17)."
   }
  ],
  "choices": [
@@ -435,6 +449,14 @@
   }
  ],
  "boxes": [
+  {
+   "name": "Open-gate hot/dead-pixel fix (--ddxbase, offline-emulated)",
+   "args": [
+    "--ddxbase"
+   ],
+   "default": false,
+   "text": "OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE. Appends d16 + e16 (e17 + d17 on putback) so open-gate uses full-sensor 0x8000 BASE defect pixels."
+  },
   {
    "name": "De-Squeeze Display menu",
    "args": [
