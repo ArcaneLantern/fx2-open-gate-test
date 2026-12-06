@@ -163,6 +163,21 @@ STEPS["putback-hevc25"] = ("s25E", "rdE")
 # only, headers 6912x2880; --no-meta: CF19, the classic step that recorded on the A7 IV), S16. NOT YET RUN ON AN FX2.
 STEPS["og69"] = ("L13", "C5", "C16", "C19", "S16")
 STEPS["putback-69"] = ("S17", "C20", "C17", "C6", "L14")
+# Open-gate dead/hot-pixel BASE (0x8000) DDX lookup fix (ddxbase_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+STEPS["ddxbase"] = ("d16", "e16")
+STEPS["ddxbase-putback"] = ("e17", "d17")
+DDX_STEPS, DDX_PUTBACK = ("d16", "e16"), ("e17", "d17")
+# Scoped 3:2 NRT XML sidecar (.rela.dyn cave 0x69dd8 + hook 0x24f7a4) + Long-GOP AVC level fix (0x21ef9c) in libmpr.so (xml3x2_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+STEPS["xml3x2"] = ("x19",)
+STEPS["xml3x2-putback"] = ("x20",)
+# Tiered V30/V60 safe card-speed cap <= 400 Mbps (cardspeed400_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE):
+# independent of open-gate states, brings its own read-only check (c36).
+STEPS["cardspeed400-check"] = ("c36",)
+STEPS["cardspeed400"] = ("c36", "c37")
+STEPS["cardspeed400-putback"] = ("c38",)
+# 4-Axis Anamorphic IBIS Roll Lock (ibisroll_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+STEPS["ibisroll"] = ("i16",)
+STEPS["ibisroll-putback"] = ("i17",)
 HEVC_STEPS, HEVC_PUTBACK = ("rdD", "s25D"), ("s25E", "rdE")
 PAL_ONLY_FORMS = tuple(BEYOND) + ("hevc25", "putback-hevc25") + tuple("putback-" + f[2:] for f in BEYOND)
 # the forms --hevc25 goes with: a state with an encoder step and the screen step, or its put back (4:2:0 8-bit sizes stay AVC: the word only
@@ -436,7 +451,9 @@ def step_outcome():
 
 def plan_for(steps, applying):
     """The steps of one session: an apply, screen or test starts with the read-only check, the READY gate in the same connection."""
-    return (("check",) if applying else ()) + tuple(steps)
+    if not applying or (steps and steps[0] in ("check", "c36")):
+        return tuple(steps)
+    return ("check",) + tuple(steps)
 
 
 def engine(name="one_session"):
@@ -597,6 +614,8 @@ def main():
     ap.add_argument("--evf32", action="store_true", help="one more step after the screen step S16 (E16, a contributor's pull request 23, ran on a PAL FX2): "
                                                          "De-Squeeze Display 1.3x shows 1.5:1, so with 1.3x set the 4:3 viewfinder shows the whole 3:2 frame at "
                                                          "its true shape; with a put back form: E17 first. Not with --dsq-menu")
+    ap.add_argument("--ddxbase", action="store_true", help="append open-gate dead/hot-pixel BASE DDX lookup fix (d16, e16; put back e17, d17 first). OFFLINE-EMULATED ONLY")
+    ap.add_argument("--ibisroll", action="store_true", help="append 4-axis Anamorphic IBIS Roll Lock (i16; put back i17 first). OFFLINE-EMULATED ONLY")
     ap.add_argument("--hevc25", action="store_true", help="PAL only: two more steps (rdD, s25D) that change two instructions of the camera application's code so "
                                                           "that XAVC S 4K 25p 4:2:2 10-bit records HEVC (H.265) instead of AVC; with a put back form: their put "
                                                           "back first (s25E, rdE). Goes with " + ", ".join(HEVC25_FORMS[:6]) + " and the put backs (hevc25p.md)")
@@ -684,8 +703,16 @@ def main():
             raise SystemExit("--dsq-menu goes with a form that has the screen step S16 (apply, screen, squeeze, og2560, og57, og2560si, og57si) or "
                              "its put back S17 (putback, screen-putback, putback-2560, putback-57 and the S-I put backs), not with --no-screen: the "
                              "menu drives the preview lines S16 sets up. Nothing was sent.")
-    applying = a.what in ("apply", "screen") + TESTS
+    applying = a.what in ("apply", "screen", "ddxbase", "xml3x2", "cardspeed400", "ibisroll") + TESTS
     closing = a.what in ("apply", "screen") + TESTS
+    if a.ddxbase:
+        if a.what in ("ddxbase", "ddxbase-putback"):
+            raise SystemExit("Do not combine --ddxbase with standalone %s. Nothing was sent." % a.what)
+        steps = steps + DDX_STEPS if applying else DDX_PUTBACK + steps
+    if a.ibisroll:
+        if a.what in ("ibisroll", "ibisroll-putback"):
+            raise SystemExit("Do not combine --ibisroll with standalone %s. Nothing was sent." % a.what)
+        steps = steps + ("i16",) if applying else ("i17",) + steps
     for k in steps:                                  # every library must be the pinned one before anything starts
         name, sha = fx2_run.PINS[k][:2]              # (a write step's PINS entry is its file and SHA-256; so is an app-code step's)
         p = fx2_run.S3 / name
@@ -706,7 +733,28 @@ def main():
         raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first and get VERDICT READY (or leave out --replug: "
                          "the check then runs in the same session). Nothing was sent." % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
     say()
-    say("This WRITES into the running camera's memory (not its firmware, not its settings).")
+    say("This %s (zero memory writes: read-only check)." % ("is READ-ONLY" if a.what == "cardspeed400-check" else "WRITES into the running camera's memory (not its firmware, not its settings)"))
+    if a.what in ("ddxbase", "ddxbase-putback") or a.ddxbase:
+        say("OPEN-GATE DEAD/HOT-PIXEL FIX (ddxbase_fx2_v1): OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
+        say("  29-word Thumb-2 cave at 0x00cccf40..0x00cccfb4 (< 0xccd000, d16/d17) + atomic commit word at 0x00950b70 (e16/e17).")
+        say("  Redirects open-gate 0x08c0/0x28c0/0x0880(PAL)/0x2880/0x0820/0x2820 (h > 2408) DDX lookups to Sony's full-sensor 0x8000 BASE entry.")
+    if a.what in ("xml3x2", "xml3x2-putback"):
+        say("SCOPED 3:2 XML SIDECAR + AVC LEVEL FIX (xml3x2_fx2_v1): OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
+        say("  Scoped libmpr.so .rela.dyn cave at 0x69dd8 + Long-GOP AVC level fix at 0x21ef9c + hook at 0x24f7a4 LAST.")
+        say("  Fixes M01.XML VideoLayout (real open-gate width/height, omits bogus aspectRatio=\"16:9\") and MP4 avcC level for open-gate clips only; stock 1080p/720p/16:9 untouched.")
+        say("  Put back restores hook 0x24f7a4 FIRST (x20), then AVC level and cave. A cold boot (battery out for 10 seconds) also returns it to stock.")
+    if a.what in ("cardspeed400-check", "cardspeed400", "cardspeed400-putback"):
+        say("TIERED SAFE CARD-SPEED CAP <= 400 Mbps (cardspeed400_fx2_v1): OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
+        if a.what == "cardspeed400-check":
+            say("  READ-ONLY check: verifies libmpr.so ELF header, 636-byte code guard, two 120-byte data guards, and all 10 sites.")
+        else:
+            say("  Allows <= 400 Mbps profiles (XAVC HS/S 4K up to 280M/300M, XAVC S-I HD 89M-222M, XAVC S-I 4K 24p/25p/30p 240M-300M) on V30/V60 cards,")
+            say("  while keeping >= 500 Mbps modes (XAVC S-I 4K 50p 500M, 60p 600M, S&Q 4K 120p 1000M-1200M, dual-slot) blocked by the camera's own speed check.")
+            say("  A cold boot (battery out for 10 seconds) or cardspeed400-putback returns to stock.")
+    if a.what in ("ibisroll", "ibisroll-putback") or a.ibisroll:
+        say("4-AXIS ANAMORPHIC IBIS ROLL LOCK (ibisroll_fx2_v1): OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
+        say("  Disables Roll-axis sensor shift/rotation compensation in cpapp-b.bin (i16/i17; 3 aligned words at 0x00b49520, 0x00b49d9c, 0x00b49da8),")
+        say("  while preserving Pitch, Yaw, X, and Y IBIS (Roll->XY crosstalk at 0x00b49d8e is already stock-stubbed to 0 on FX2 1.01).")
     if a.what in NEWKIT:                             # pull requests 18 / 19 (2026-12-01: forms of this kit)
         say("This is %s (%s): %s" % (a.what, " + ".join(steps), NEWKIT[a.what]))
         say("  Camera settings: NTSC/PAL Selector PAL, File Format XAVC S 4K, 25p, APS-C/Super 35 Off, S&Q off, SteadyShot Off for a first run.")

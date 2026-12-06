@@ -343,6 +343,62 @@
     "--si-hevc"
    ],
    "text": "Put back open_gate_5760x3840_si_hevc_test without a cold boot."
+  },
+  {
+   "name": "Open-gate hot/dead-pixel fix (ddxbase_fx2_v1, offline-emulated)",
+   "args": [
+    "ddxbase"
+   ],
+   "text": "OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE. Redirects open-gate (0x08c0/0x28c0/0x0880 PAL/0x2880/0x0820/0x2820, h > 2408) DDX lookups to Sony's full-sensor 0x8000 BASE entry (d16 cave + e16 atomic commit)."
+  },
+  {
+   "name": "Put back open-gate hot/dead-pixel fix",
+   "args": [
+    "ddxbase-putback"
+   ],
+   "text": "Restores the atomic commit word at 0x00950b70 first (e17), then zeros the 29-word cave (d17)."
+  },
+  {
+   "name": "3:2 XML sidecar + AVC level fix (offline-emulated)",
+   "args": [
+    "xml3x2"
+   ],
+   "text": "OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE. Fixes M01.XML VideoLayout (real open-gate dimensions, omits bogus 16:9) and Long-GOP AVC level (h >= 2160) for open-gate modes while leaving 1080p/720p/16:9 stock."
+  },
+  {
+   "name": "Put back 3:2 XML sidecar + AVC level fix",
+   "args": [
+    "xml3x2-putback"
+   ],
+   "text": "Restores the NrtMetaWrapper::Init hook first, then AVC level and .rela.dyn cave (x20)."
+  },
+  {
+   "name": "Card-speed safe cap <= 400 Mbps (V30/V60, offline-emulated)",
+   "args": [
+    "cardspeed400"
+   ],
+   "text": "OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE. Allows <= 400 Mbps profiles (XAVC HS/S 4K up to 280M/300M, XAVC S-I HD 89M-222M, XAVC S-I 4K 24p/25p/30p 240M-300M) on V30/V60 cards while keeping 500M-1200M blocked. Independent of open-gate states."
+  },
+  {
+   "name": "Put back card-speed safe cap <= 400 Mbps",
+   "args": [
+    "cardspeed400-putback"
+   ],
+   "text": "Puts the tiered card-speed cap back to stock (c38)."
+  },
+  {
+   "name": "4-Axis Anamorphic IBIS Roll Lock (offline-emulated)",
+   "args": [
+    "ibisroll"
+   ],
+   "text": "OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE. Disables IBIS Roll compensation (i16: 3 aligned words in cpapp-b.bin) while preserving Pitch, Yaw, X, and Y stabilization."
+  },
+  {
+   "name": "Put back 4-Axis Anamorphic IBIS Roll Lock",
+   "args": [
+    "ibisroll-putback"
+   ],
+   "text": "Restores stock 5-axis IBIS Roll compensation (i17)."
   }
  ],
  "choices": [
@@ -392,6 +448,22 @@
   }
  ],
  "boxes": [
+  {
+   "name": "Open-gate hot/dead-pixel fix (--ddxbase, offline-emulated)",
+   "args": [
+    "--ddxbase"
+   ],
+   "default": false,
+   "text": "OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE. Appends d16 + e16 (e17 + d17 on putback) so open-gate uses full-sensor 0x8000 BASE defect pixels."
+  },
+  {
+   "name": "4-Axis Anamorphic IBIS Roll Lock (--ibisroll, offline-emulated)",
+   "args": [
+    "--ibisroll"
+   ],
+   "default": false,
+   "text": "OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE. Appends i16 (i17 on putback) to lock IBIS Roll while keeping Pitch/Yaw/X/Y."
+  },
   {
    "name": "De-Squeeze Display menu",
    "args": [

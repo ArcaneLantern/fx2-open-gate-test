@@ -129,7 +129,24 @@ cd "$H"
 "${CC[@]}" -DDUMP=0 -DHS_MODE=0 rdhevc.c "$SEN" -o "$H/libJit_fx2_rdE.so"
 "${CC[@]}" -DDUMP=0 -DHS_MODE=1 s25hevc.c "$SEN" -o "$H/libJit_fx2_s25D.so"
 "${CC[@]}" -DDUMP=0 -DHS_MODE=0 s25hevc.c "$SEN" -o "$H/libJit_fx2_s25E.so"
+# Open-gate dead/hot-pixel BASE (0x8000) DDX lookup fix (ddxbase_fx2_v1; OFFLINE-EMULATED ONLY)
+for L in 16 17; do
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_ddxbase_cave_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_ddx$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_ddxbase_main_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_ddxc$L.so"
+done
+# Scoped 3:2 NRT XML sidecar + Long-GOP AVC level fix (xml3x2_fx2_v1; OFFLINE-EMULATED ONLY)
+"${CC[@]}" -DLEVEL=37 '-DPB_H="expected_pb_xml3x2_fx2_v1.h"' readcheck.c -o "$H/libJit_fx2_xml19.so"
+"${CC[@]}" -DLEVEL=38 '-DPB_H="expected_pb_xml3x2_fx2_v1.h"' readcheck.c -o "$H/libJit_fx2_xml20.so"
+# Tiered V30/V60 safe card-speed cap <= 400 Mbps (cardspeed400_fx2_v1; OFFLINE-EMULATED ONLY)
+CS_DIR="$H/../../../../contrib/fx2/cardspeed400"
+for L in 36 37 38; do
+  "${CC[@]}" -DLEVEL=$L -I. "$CS_DIR/fx2cardspeed400.c" -o "$H/libJit_fx2_c$L.so"
+done
+# 4-Axis Anamorphic IBIS Roll Lock (ibisroll_fx2_v1; OFFLINE-EMULATED ONLY)
+for L in 16 17; do
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_ibisroll_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_ibis$L.so"
+done
 for N in L13 L14 L5 L6 B5 B6 H5 H6 Q5 Q6 P5 P6 K5 K6 J5 J6 K16 K17 L16 L17 F16 F17 L19 L20 N19 K19 K20 M19 I19 I20 G19 G20 S16 S17 A16 A17 Y16 Y17 \
-         V5 V6 V16 V17 V19 V20 X5 X6 X16 X17 X19 X20 Z5 Z6 Z16 Z17 Z19 Z20 T5 T6 T16 T17 T19 T20 D5 D6 D16 D17 D19 D20 rdD rdE s25D s25E; do
+         V5 V6 V16 V17 V19 V20 X5 X6 X16 X17 X19 X20 Z5 Z6 Z16 Z17 Z19 Z20 T5 T6 T16 T17 T19 T20 D5 D6 D16 D17 D19 D20 rdD rdE s25D s25E ddx16 ddx17 ddxc16 ddxc17 xml19 xml20 c36 c37 c38 ibis16 ibis17; do
   echo "$(sha256sum libJit_fx2_$N.so | cut -d' ' -f1) $(stat -c %s libJit_fx2_$N.so) $N"
 done
