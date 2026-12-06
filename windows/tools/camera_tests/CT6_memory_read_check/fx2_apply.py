@@ -218,6 +218,11 @@ DDX_STEPS, DDX_PUTBACK = ("d16", "e16"), ("e17", "d17")
 # Scoped 3:2 NRT XML sidecar (.rela.dyn cave 0x69dd8 + hook 0x24f7a4) + Long-GOP AVC level fix (0x21ef9c) in libmpr.so (xml3x2_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
 STEPS["xml3x2"] = ("x19",)
 STEPS["xml3x2-putback"] = ("x20",)
+# Tiered V30/V60 safe card-speed cap <= 400 Mbps (cardspeed400_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE):
+# independent of open-gate states, brings its own read-only check (c36).
+STEPS["cardspeed400-check"] = ("c36",)
+STEPS["cardspeed400"] = ("c36", "c37")
+STEPS["cardspeed400-putback"] = ("c38",)
 HEVC_STEPS, HEVC_PUTBACK = ("rdD", "s25D"), ("s25E", "rdE")
 PAL_ONLY_FORMS = tuple(BEYOND) + ("hevc25", "putback-hevc25") + tuple("putback-" + f[2:] for f in BEYOND)
 # the forms --hevc25 goes with: a state with an encoder step and the screen step, or its put back (4:2:0 8-bit sizes stay AVC: the word only
@@ -518,7 +523,9 @@ def step_outcome():
 
 def plan_for(steps, applying):
     """The steps of one session: an apply, screen or test starts with the read-only check, the READY gate in the same connection."""
-    return (("check",) if applying else ()) + tuple(steps)
+    if not applying or (steps and steps[0] in ("check", "c36")):
+        return tuple(steps)
+    return ("check",) + tuple(steps)
 
 
 def play57_gate(what, facts):
@@ -843,7 +850,7 @@ def main():
             raise SystemExit("--dsq-menu goes with a form that has the screen step S16 (apply, screen, squeeze, og2560, og57, og2560si, og57si) or "
                              "its put back S17 (putback, screen-putback, putback-2560, putback-57 and the S-I put backs), not with --no-screen: the "
                              "menu drives the preview lines S16 sets up. Nothing was sent.")
-    applying = a.what in ("apply", "screen", "nr-off", "play57", "ddxbase", "xml3x2") + TESTS
+    applying = a.what in ("apply", "screen", "nr-off", "play57", "ddxbase", "xml3x2", "cardspeed400") + TESTS
     closing = a.what in ("apply", "screen") + TESTS
     any_nr = a.nr_off or a.nrs_off or a.lim28_off
     if a.what in NR_STATES:
@@ -878,6 +885,8 @@ def main():
     say("This WRITES into the running camera's memory (not its firmware%s)." % (", not its settings" if CLEAR57 not in steps else ""))
     if CLEAR57 in steps and a.what != CLEAR57_FORM:
         say("  Its last step (UC16) looks at one setting that the camera saves, which the 5.7K-family steps of kits before 1.4 left at 3, and puts it back to 0.")
+    if "d16" in steps:
+        say("  ddxbase_fx2_v1 is OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
     if "d16" in steps:
         say("  ddxbase_fx2_v1 is OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
     if "d16" in steps:
