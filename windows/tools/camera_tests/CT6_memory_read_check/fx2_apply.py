@@ -167,6 +167,9 @@ STEPS["putback-69"] = ("S17", "C20", "C17", "C6", "L14")
 STEPS["ddxbase"] = ("d16", "e16")
 STEPS["ddxbase-putback"] = ("e17", "d17")
 DDX_STEPS, DDX_PUTBACK = ("d16", "e16"), ("e17", "d17")
+# Scoped 3:2 NRT XML sidecar (.rela.dyn cave 0x69dd8 + hook 0x24f7a4) + Long-GOP AVC level fix (0x21ef9c) in libmpr.so (xml3x2_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+STEPS["xml3x2"] = ("x19",)
+STEPS["xml3x2-putback"] = ("x20",)
 HEVC_STEPS, HEVC_PUTBACK = ("rdD", "s25D"), ("s25E", "rdE")
 PAL_ONLY_FORMS = tuple(BEYOND) + ("hevc25", "putback-hevc25") + tuple("putback-" + f[2:] for f in BEYOND)
 # the forms --hevc25 goes with: a state with an encoder step and the screen step, or its put back (4:2:0 8-bit sizes stay AVC: the word only
@@ -689,7 +692,7 @@ def main():
             raise SystemExit("--dsq-menu goes with a form that has the screen step S16 (apply, screen, squeeze, og2560, og57, og2560si, og57si) or "
                              "its put back S17 (putback, screen-putback, putback-2560, putback-57 and the S-I put backs), not with --no-screen: the "
                              "menu drives the preview lines S16 sets up. Nothing was sent.")
-    applying = a.what in ("apply", "screen", "ddxbase") + TESTS
+    applying = a.what in ("apply", "screen", "ddxbase", "xml3x2") + TESTS
     closing = a.what in ("apply", "screen") + TESTS
     if a.ddxbase:
         if a.what in ("ddxbase", "ddxbase-putback"):
@@ -720,6 +723,11 @@ def main():
         say("OPEN-GATE DEAD/HOT-PIXEL FIX (ddxbase_fx2_v1): OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
         say("  29-word Thumb-2 cave at 0x00cccf40..0x00cccfb4 (< 0xccd000, d16/d17) + atomic commit word at 0x00950b70 (e16/e17).")
         say("  Redirects open-gate 0x08c0/0x28c0/0x0880(PAL)/0x2880/0x0820/0x2820 (h > 2408) DDX lookups to Sony's full-sensor 0x8000 BASE entry.")
+    if a.what in ("xml3x2", "xml3x2-putback"):
+        say("SCOPED 3:2 XML SIDECAR + AVC LEVEL FIX (xml3x2_fx2_v1): OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
+        say("  Scoped libmpr.so .rela.dyn cave at 0x69dd8 + Long-GOP AVC level fix at 0x21ef9c + hook at 0x24f7a4 LAST.")
+        say("  Fixes M01.XML VideoLayout (real open-gate width/height, omits bogus aspectRatio=\"16:9\") and MP4 avcC level for open-gate clips only; stock 1080p/720p/16:9 untouched.")
+        say("  Put back restores hook 0x24f7a4 FIRST (x20), then AVC level and cave. A cold boot (battery out for 10 seconds) also returns it to stock.")
     if a.what in NEWKIT:                             # pull requests 18 / 19 (2026-12-01: forms of this kit)
         say("This is %s (%s): %s" % (a.what, " + ".join(steps), NEWKIT[a.what]))
         say("  Camera settings: NTSC/PAL Selector PAL, File Format XAVC S 4K, 25p, APS-C/Super 35 Off, S&Q off, SteadyShot Off for a first run.")

@@ -209,9 +209,12 @@ WRITE_STEPS.update({
     "d17": ("libJit_fx2_ddx17.so", "87edcd33972b7b30df5293c9cf1594427d9e6a809f88a70edd05075234144e76", "put back ddxbase_fx2_v1 step 2 (zero 29 cave words at 0x00cccf40..0x00cccfb4)"),
     "e16": ("libJit_fx2_ddxc16.so", "daae067b28076612a31bc617b5bc4dba74fba5d5116041b5a7200e0019290eb6", "apply ddxbase_fx2_v1 step 2 (1 single atomic commit word at 0x00950b70; OFFLINE-EMULATED ONLY)"),
     "e17": ("libJit_fx2_ddxc17.so", "f5567aeadfa9b06521a55e5eb1b20a2ef3a211c25e702efc8b615ea814a6951f", "put back ddxbase_fx2_v1 step 1 (1 single atomic commit word at 0x00950b70 back to stock)"),
+    # x19 / x20: scoped 3:2 NRT XML sidecar (.rela.dyn cave 0x69dd8 + hook 0x24f7a4) + Long-GOP AVC level fix (0x21ef9c) in libmpr.so (xml3x2_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+    "x19": ("libJit_fx2_xml19.so", "e35e2c14d1970bb2fa0d0571a8f75b94b00af93224f0905d9369d9230ba455cd", "apply xml3x2_fx2_v1 (scoped 3:2 XML sidecar cave at 0x69dd8 + Long-GOP AVC level at 0x21ef9c + hook 0x24f7a4 LAST; OFFLINE-EMULATED ONLY)"),
+    "x20": ("libJit_fx2_xml20.so", "27075eb464da2e070bccad36140c190fde89fcea9f3fc55c74ac35ccfd9b792b", "put back xml3x2_fx2_v1 (hook 0x24f7a4 FIRST, then AVC level and cave)"),
 })
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800, "R": 4100, "O": 4200, "C": 4300, "d": 5100, "e": 5200}[k[0]] + int(step_level(k))
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800, "R": 4100, "O": 4200, "C": 4300, "d": 5100, "e": 5200, "x": 5300}[k[0]] + int(step_level(k))
                for k in WRITE_STEPS})
 # Pull request 19 of the public repo (a contributor's, merged 2026-11-29; folded into the map the same day, libraries byte for byte):
 # Steps that change one instruction of appFw.so's in-memory code (helper_fx2/rdhevc.c, s25hevc.c): XAVC S 4K 4:2:2 10-bit records
@@ -238,7 +241,8 @@ def write_result(data):
     outcome = ("UNDO INCOMPLETE" if pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE") else "DONE" if pick("DONE: ") else "NOTHING TO DO" if pick("NOTHING TO DO") else
                "NOT DONE (everything put back)" if pick("NOT DONE: ") else "NOTHING WRITTEN" if any("nothing is written" in ln for ln in lines) else "UNKNOWN")
     problems = [ln for ln in lines if ln.startswith("!!")]
-    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % step_level(WHICH)),
+    hdr_lvl = {"x19": "37", "x20": "38"}.get(WHICH, step_level(WHICH))
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % hdr_lvl),
             "euid": "see the result", "sections": [ln for ln in lines if ln.startswith("== ")], "problems": len(problems),
             "complete": any(ln.startswith("== done") for ln in lines[-3:]),
             "s3": {"step": WHICH, "what": WRITE_STEPS[WHICH][2], "outcome": outcome, "ok": outcome in ("DONE", "NOTHING TO DO"),
@@ -546,7 +550,8 @@ def known_answer(session, camera):
 def run_helper(data):
     """What loading the uploaded bytes gives on a model FX2: the real AArch64 code in Unicorn if it is installed, else a canned text."""
     if WHICH in WRITE_STEPS:                        # the write libraries are emulated by helper_fx2/emu_fx2_write.py; here only the session flow is simulated
-        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (step_level(WHICH), step_level(WHICH))
+        hdr_lvl = {"x19": "37", "x20": "38"}.get(WHICH, step_level(WHICH))
+        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (hdr_lvl, hdr_lvl)
         return text.encode(), "canned"
     try:
         import emu_fx2
