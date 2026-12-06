@@ -163,6 +163,24 @@ STEPS["putback-hevc25"] = ("s25E", "rdE")
 # only, headers 6912x2880; --no-meta: CF19, the classic step that recorded on the A7 IV), S16. NOT YET RUN ON AN FX2.
 STEPS["og69"] = ("L13", "C5", "C16", "C19", "S16")
 STEPS["putback-69"] = ("S17", "C20", "C17", "C6", "L14")
+STEPS["nr-off"] = ("NV16", "Y16")
+STEPS["nr-putback"] = ("Y17", "NV17")
+NR_STATES = ("nr-off", "nr-putback")
+STEPS["battpct"] = ("BP37",)
+STEPS["battpct-putback"] = ("BP38",)
+STEPS["battpct-check"] = ("BP36",)
+BATTPCT_STATES = ("battpct", "battpct-putback", "battpct-check")
+
+
+def nr_steps(applying, nr_off, nrv_off, nrs_off, lim28_off, standalone=False):
+    """Noise-reduction steps in apply (forward) or put-back (reverse) order; spatial + LIM28 share YL16/YL17."""
+    any_flag = nr_off or nrv_off or nrs_off or lim28_off
+    nrv = nrv_off or nr_off or (standalone and not any_flag)
+    nrs = nrs_off or nr_off or (standalone and not any_flag)
+    lim = lim28_off
+    seq = (("NV16",) if nrv else ()) + (("YL16",) if (nrs and lim) else ("Y16",) if nrs else ("LM16",) if lim else ())
+    rev = (("YL17",) if (nrs and lim) else ("Y17",) if nrs else ("LM17",) if lim else ()) + (("NV17",) if nrv else ())
+    return seq if applying else rev
 HEVC_STEPS, HEVC_PUTBACK = ("rdD", "s25D"), ("s25E", "rdE")
 PAL_ONLY_FORMS = tuple(BEYOND) + ("hevc25", "putback-hevc25") + tuple("putback-" + f[2:] for f in BEYOND)
 # the forms --hevc25 goes with: a state with an encoder step and the screen step, or its put back (4:2:0 8-bit sizes stay AVC: the word only
@@ -579,7 +597,7 @@ def menu_hint(k):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=sorted(STEPS))
+    ap.add_argument("what", nargs="?", choices=sorted(STEPS))
     ap.add_argument("--dry-run", action="store_true", help="show the steps and what each would send; nothing is sent")
     ap.add_argument("--no-screen", action="store_true", help="with apply or putback: only the four open-gate steps, without the screen step")
     ap.add_argument("--no-movie-check", "--no-movie-session", dest="no_movie_check", action="store_true",
@@ -600,11 +618,28 @@ def main():
     ap.add_argument("--hevc25", action="store_true", help="PAL only: two more steps (rdD, s25D) that change two instructions of the camera application's code so "
                                                           "that XAVC S 4K 25p 4:2:2 10-bit records HEVC (H.265) instead of AVC; with a put back form: their put "
                                                           "back first (s25E, rdE). Goes with " + ", ".join(HEVC25_FORMS[:6]) + " and the put backs (hevc25p.md)")
+    ap.add_argument("--nr-off", action="store_true", help="disable temporal 3DNR (NV16/NV17) and spatial NR (Y16/Y17) in video")
+    ap.add_argument("--nrv-off", action="store_true", help="disable temporal 3DNR (NV16/NV17) in video")
+    ap.add_argument("--nrs-off", action="store_true", help="disable spatial NR CamNrOnOff (Y16/Y17, or YL16/YL17 with --lim28-off) in video")
+    ap.add_argument("--lim28-off", action="store_true", help="disable high-ISO LIM28 clamping limiter (LM16/LM17, or YL16/YL17 with --nrs-off/--nr-off)")
+    ap.add_argument("--batt-pct", action="store_true", help="with apply or putback: add non-InfoLITHIUM battery %% display and #0x462 caution bypass (BP37, battpct_fx2_v1); put back BP38 first")
+    ap.add_argument("--battpct-only", action="store_true", help="apply only the battery %% step (BP37, battpct_fx2_v1; OFFLINE-EMULATED ONLY)")
+    ap.add_argument("--battpct-putback", action="store_true", help="put back only the battery %% step (BP38, battpct_fx2_v1)")
     ap.add_argument("--selftest", action="store_true", help="each step's self-test on the simulated camera, then the whole plan as one simulated session; nothing is sent")
     ap.add_argument("--replug", action="store_true", help="the old way: each step in its own USB session, with an unplug and replug of the cable in between "
                                                           "(and the newest SAVED check must say READY). Without it every step goes in ONE USB session, "
                                                           "after the read-only check in the same session, as fx2_batch.py sends its plans (since 2026-11-29)")
     a = ap.parse_args()
+    if a.battpct_only and a.battpct_putback:
+        raise SystemExit("--battpct-only and --battpct-putback do not go together. Nothing was sent.")
+    if a.battpct_only or a.battpct_putback:
+        alone = "battpct" if a.battpct_only else "battpct-putback"
+        if a.what not in (None, alone):
+            raise SystemExit("--%s runs the battery %% step alone: it does not go with %s (use --batt-pct with apply or putback). Nothing was sent."
+                             % ("battpct-only" if a.battpct_only else "battpct-putback", a.what))
+        a.what = alone
+    if a.what is None:
+        ap.error("say what to run: one of %s, or --battpct-only / --battpct-putback" % ", ".join(sorted(STEPS)))
     if a.movie_check and a.no_movie_check:
         raise SystemExit("--movie-check and --no-movie-check do not go together. Nothing was sent.")
     if a.dry_run and a.selftest:
@@ -612,6 +647,9 @@ def main():
     movie = a.movie_check                            # FX2: off unless asked for
     offline_mode = a.dry_run or a.selftest
     steps = STEPS[a.what]
+    any_nr = a.nr_off or a.nrv_off or a.nrs_off or a.lim28_off
+    if a.what in NR_STATES:
+        steps = nr_steps(a.what == "nr-off", a.nr_off, a.nrv_off, a.nrs_off, a.lim28_off, standalone=True)
     family = "NTSC"
     if a.si_hevc:
         if a.what not in SI_HEVC_FORMS:
@@ -684,8 +722,13 @@ def main():
             raise SystemExit("--dsq-menu goes with a form that has the screen step S16 (apply, screen, squeeze, og2560, og57, og2560si, og57si) or "
                              "its put back S17 (putback, screen-putback, putback-2560, putback-57 and the S-I put backs), not with --no-screen: the "
                              "menu drives the preview lines S16 sets up. Nothing was sent.")
-    applying = a.what in ("apply", "screen") + TESTS
+    applying = a.what in ("apply", "screen", "nr-off", "battpct") + TESTS
     closing = a.what in ("apply", "screen") + TESTS
+    if any_nr and a.what not in NR_STATES:
+        extra_nr = nr_steps(applying, a.nr_off, a.nrv_off, a.nrs_off, a.lim28_off, standalone=False)
+        steps = steps + extra_nr if applying else extra_nr + steps
+    if a.batt_pct and a.what not in BATTPCT_STATES:
+        steps = steps + ("BP37",) if applying else ("BP38",) + steps
     for k in steps:                                  # every library must be the pinned one before anything starts
         name, sha = fx2_run.PINS[k][:2]              # (a write step's PINS entry is its file and SHA-256; so is an app-code step's)
         p = fx2_run.S3 / name
@@ -706,7 +749,10 @@ def main():
         raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first and get VERDICT READY (or leave out --replug: "
                          "the check then runs in the same session). Nothing was sent." % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
     say()
-    say("This WRITES into the running camera's memory (not its firmware, not its settings).")
+    if a.what == "battpct-check":
+        say("This only READS: BP36 reports what the 13 battpct sites and 7 guards in appFw.so hold now. Nothing is written.")
+    else:
+        say("This WRITES into the running camera's memory (not its firmware, not its settings).")
     if a.what in NEWKIT:                             # pull requests 18 / 19 (2026-12-01: forms of this kit)
         say("This is %s (%s): %s" % (a.what, " + ".join(steps), NEWKIT[a.what]))
         say("  Camera settings: NTSC/PAL Selector PAL, File Format XAVC S 4K, 25p, APS-C/Super 35 Off, S&Q off, SteadyShot Off for a first run.")
@@ -749,6 +795,12 @@ def main():
         say("  A restart is possible and harmless (the patch is gone after it). Each step writes nothing unless its bytes are exactly the stock bytes.")
         if a.what == "squeeze":
             say("  (squeeze works on FX2s, NTSC with L5 and PAL with Q5, GitHub issues 1 and 5.)")
+    elif a.what in NR_STATES:
+        say("Video NR Off (%s): disables/restores coprocessor NR debug flags in cpapp-b.bin .bss (< 0x1f50000); OFFLINE-EMULATED ONLY." % " + ".join(steps))
+        say("  Each step writes nothing unless its bytes match stock (or target on putback). Cold boot (battery out 10s) restores stock.")
+    elif a.what in BATTPCT_STATES:
+        say("Battery %% (%s, battpct_fx2_v1): non-InfoLITHIUM battery %% display and caution #0x462 bypass in appFw.so (13 sites, 7 guards); OFFLINE-EMULATED ONLY." % " + ".join(steps))
+        say("  Cold boot (battery out 10s) restores stock.")
     elif applying:
         say("On the FX2 this state CRASHES on MOVIE entry (2026-11-25 and 2026-11-26: a forced exception and a restart to stock). The first failing")
         say("  step is L16 after L5. Use open_gate_squeezed (works) or the fourth kit's open_gate_3840x2560_test instead.")
@@ -779,7 +831,7 @@ def main():
         say("On a Mac: quit Lightroom, Photos and Image Capture first. They take hold of the camera's card (Lightroom froze an FX2 on 'Accessing').")
     if input("Firmware version in the camera's menu: ").strip() != FIRMWARE:
         raise SystemExit("Not %s. Nothing was sent." % FIRMWARE)
-    if input("Type YES to write to the camera's memory: ").strip() != "YES":
+    if input("Type YES to %s: " % ("run the read-only check" if a.what == "battpct-check" else "write to the camera's memory")).strip() != "YES":
         raise SystemExit("Not confirmed. Nothing was sent.")
     if not a.replug:
         one_session_apply(a.what, plan, applying, family if by_family else None)
@@ -828,6 +880,18 @@ def main():
             say("  and whether the focus and tracking frames sit on the subject.")
     if DSQ_MENU_PUTBACK in steps:
         say("The De-Squeeze menu is put back: Sony's De-Squeeze Display item (Off, 1.3x, 2.0x) is back. A custom key set to it does nothing now.")
+    if any(k in ("BP36", "BP37", "BP38") for k in steps):
+        if "BP37" in steps:
+            say("The battery %% step (BP37, battpct_fx2_v1) is applied: OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE; cold boot restores stock.")
+        elif "BP38" in steps:
+            say("The battery %% step (BP38, battpct_fx2_v1) is put back: stock battery %% suppression and #0x462 caution read restored.")
+        else:
+            f = step_outcome()[1] or {}
+            say("The battery %% sites: %s." % (f.get("outcome_line") or "see the lines above"))
+    if any(k in ("NV16", "NV17", "Y16", "Y17", "LM16", "LM17", "YL16", "YL17") for k in steps):
+        nr_used = [k for k in steps if k in ("NV16", "NV17", "Y16", "Y17", "LM16", "LM17", "YL16", "YL17")]
+        say("Video NR Off steps %s: %s (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE; cold boot restores stock)."
+            % ("applied" if any(k.endswith("16") for k in nr_used) else "put back", ", ".join(nr_used)))
     if a.what in TESTS:
         if not movie:
             say(">>> Unplug USB, set %s, then run dump_info on MOVIE (after a restart too)." % MOVIE)

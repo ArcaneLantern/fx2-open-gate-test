@@ -1,0 +1,39 @@
+{
+ "schema_version": 1,
+ "design": "nrvoff_fx2_v1",
+ "build": "fx2_101",
+ "camera": "ILME-FX2 (FX2), firmware 1.01",
+ "kind": "ram_words",
+ "title": "Temporal 3DNR bypass (CamNrv mode 1) in video (volatile RAM)",
+ "status": "OFFLINE-EMULATED ONLY \u2014 NOT YET TESTED ON PHYSICAL HARDWARE",
+ "persistent_writes": false,
+ "artifact_sha256": {
+  "cpapp-b.bin": "eba723db657117a36d9593dacf640840aca893c0d6ee5d728de9d1996b8c5e29"
+ },
+ "sites": [
+  {
+   "ram_address": "0x18f6384",
+   "old": "00000000",
+   "new": "00010000",
+   "note": "CamNrv flag word 0x18f6384: +1 byte (0x18f6385 = 0x18f62d8 + 0xad) 0 -> 1 forces CamNrv mode 1"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0x506fa6",
+   "bytes": "46f2d8225844c0f28f1292f8ad20",
+   "note": "CamNrv reader: movw r2,#0x62d8; add r0,fp; movt r2,#0x18f; ldrb.w r2,[r2,#0xad]"
+  },
+  {
+   "ram_address": "0x18f6380",
+   "bytes": "00000000",
+   "note": "adjacent BSS word before CamNrv flag word"
+  },
+  {
+   "ram_address": "0x18f6388",
+   "bytes": "00000000",
+   "note": "adjacent BSS word after CamNrv flag word"
+  }
+ ],
+ "restore": "put back word to 00000000, or a cold boot (battery out for 10 seconds)"
+}
