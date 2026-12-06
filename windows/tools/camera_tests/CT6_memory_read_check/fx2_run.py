@@ -126,6 +126,13 @@ WRITE_STEPS = {
     # gave Z16 / Z17 to og6144tcp_fx2_v1 (below), and the public meaning wins. Same libraries, same bytes, only the file names changed.
     "Y16": ("libJit_fx2_Y16.so", "5500ad1164c29d1c18e04208c328d9941502dd1a773eca8f0b389f0e622193ea", "LOCAL: spatial noise reduction off nrsoff_fx2_v1 (the camera's own switch CamNrOnOff, byte 0x1f43381, 0 to 1)"),
     "Y17": ("libJit_fx2_Y17.so", "baf783cce46f43146fdf756a79f5d398ab7cfd73be1667f8855dc244bd34e57e", "LOCAL: put back spatial noise reduction (nrsoff_fx2_v1)"),
+    # Video Noise Reduction Off suite (nrvoff_fx2_v1, lim28off_fx2_v1, nrslim28off_fx2_v1): OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.
+    "NV16": ("libJit_fx2_NV16.so", "f176275437d8a454b3807dc0c7782ea15b5715bad7dc3331ab53a1b0a363da1c", "temporal 3DNR off nrvoff_fx2_v1 (byte 0x18f6385, 0 to 1; OFFLINE-EMULATED ONLY)"),
+    "NV17": ("libJit_fx2_NV17.so", "20ed09bcbbdce1b161e20c1cffab4e101c23327010ed9ddb75cfe83a8e92b5cf", "put back temporal 3DNR (nrvoff_fx2_v1)"),
+    "LM16": ("libJit_fx2_LM16.so", "c7fafa98d6b272ab92581a49c4bfd366fa0cc0e0f91e37be1ce646cfba960505", "high-ISO LIM28 spatial clamping off lim28off_fx2_v1 (byte 0x1f43383, 0 to 1; OFFLINE-EMULATED ONLY)"),
+    "LM17": ("libJit_fx2_LM17.so", "dc26fe974187cca3c132fb02465f5bf201279a930cc7f6619cdfafd4e3ed47f3", "put back high-ISO LIM28 spatial clamping (lim28off_fx2_v1)"),
+    "YL16": ("libJit_fx2_YL16.so", "5bb97e7dc330d8cb503d424fda60145967f0e45f44aef1b45cab328deb90c19d", "spatial NR + LIM28 clamping off nrslim28off_fx2_v1 (word 0x1f43380: 0x00010001; OFFLINE-EMULATED ONLY)"),
+    "YL17": ("libJit_fx2_YL17.so", "13d221dc0f7fae9a7c8191971ee3a005e64883ec90577d6ce949f1befeb6eebd", "put back spatial NR + LIM28 clamping (nrslim28off_fx2_v1)"),
     # LOCAL (2026-11-27): the menu's De-Squeeze Display 1.3x shows 2.25:1 (a 3:2 frame through a 1.5x anamorphic lens) instead of S16's
     # 1.95:1 (helper/expected_words_dsq15_fx2_v1.h). On top of S16 only (its stock bytes are S16's). Display only. Not run on any camera.
     "A16": ("libJit_fx2_A16.so", "cd6f420299a297aab6c2df3665e3b799946615a4220f42d5a4f04e87d1119886", "LOCAL: De-Squeeze Display 1.3x entry shows 2.25:1 for 1.5x anamorphic lenses (dsq15_fx2_v1, on top of S16)"),
@@ -203,9 +210,19 @@ WRITE_STEPS.update({
     "CF20": ("libJit_fx2_CF20.so", "7b99d24ca74d571eda09abd4274a5898ef375e28f53efca157392866fb52e81f", "put back the encoder-side design ogfile69_fx2_v1"),
 })
 
+PREFIX_BASES = {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300,
+                "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600,
+                "Y": 2700, "E": 2800, "LM": 2900, "NV": 3000, "YL": 3100, "R": 4100, "O": 4200, "C": 4300}
+
+
+def step_prefix(key):
+    m = re.fullmatch(r"([A-Z]+)\d+", key)
+    p = m.group(1) if m else key[0]
+    return p if p in PREFIX_BASES else key[0]
+
+
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800, "R": 4100, "O": 4200, "C": 4300}[k[0]] + int(step_level(k))
-               for k in WRITE_STEPS})
+LEVELS.update({k: PREFIX_BASES[step_prefix(k)] + int(step_level(k)) for k in WRITE_STEPS})
 # Pull request 19 of the public repo (a contributor's, merged 2026-11-29; folded into the map the same day, libraries byte for byte):
 # Steps that change one instruction of appFw.so's in-memory code (helper_fx2/rdhevc.c, s25hevc.c): XAVC S 4K 4:2:2 10-bit records
 # HEVC (VideoParamComb 2 -> 7) on its native sensor drive, so a PAL FX2 gets 4K 25p HEVC (see hevc25p.md). Each helper checks a
