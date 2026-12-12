@@ -160,7 +160,10 @@ static void outcome_of(const char *dir, const char *name)
         /* The outcome lines of one saved step result. A read-only step's outcome is its VERDICT line (X21, or the kit's own check):
          * without it the entry was printed with nothing under it. "other " and "lm " carry the bytes a read step reports. */
         if ((len > 5 && (starts(l, "DONE") || starts(l, "NOTHING") || starts(l, "NOT DONE") || starts(l, "VERDICT") || starts(l, "!!")
-                         || starts(l, "UNDO") || starts(l, "== level") || starts(l, "lm ") || starts(l, "other ")))) {
+                         || starts(l, "UNDO") || starts(l, "== level") || starts(l, "lm ") || starts(l, "other ")
+                         || starts(l, "mode ") || starts(l, "mode:") || starts(l, "badge")      /* X28's lines (2026-12-08, LOCAL) */
+                         || starts(l, "kp ") || starts(l, "kp:")                                /* X30's lines (2026-12-08, LOCAL, og69/keyprobe) */
+                         || starts(l, "kw ") || starts(l, "kw:") || starts(l, "FIRE") || starts(l, "STOP")))) {   /* X31 (2026-12-08, LOCAL, og69/keytrigger) */
             put("    "); puttext(big + a, len > 300 ? 300 : len); put("\n");
         }
         a = e + 1;
@@ -391,6 +394,17 @@ static void run(void)
     else if (p == 2) put("!! " PRELOAD " holds something that is not this loader's line (shown above): run the uninstall step first; nothing is written\n");
     else if (!power_on_number()) put("!! the kernel's count of suspends cannot be read or is 0: the hook would never start anything here; nothing is written\n");
     else {
+        /* 2026-12-11 (LOCAL, stability review): a reinstall takes the hook out first, so the live fx2hook.so is never rewritten while
+         * PRELOAD names it (a power loss mid-rename would leave every program preloading a cut file). From here on it is the fresh-install
+         * path, proven on the camera: the files, then PRELOAD written last. The Rule B / Rule A counters of the old install go too. */
+        if (p == 1) {
+            sys_unlink(PRELOAD);
+            if (preload_state(0) != 0) { put("!! " PRELOAD " could not be taken out first; nothing more is written\n"); out_end(); return; }
+            put("  " PRELOAD ": taken out first (a reinstall); it is written again last\n");
+            p = 0;
+        }
+        sys_unlink(FLASH "/attempt");
+        sys_unlink(FLASH "/coldboot_nosd");
         i64 r = sys_mkdir(FLASH, 0700);
         int ok = r == 0 || r == -EEXIST;
         if (!ok) { put("!! the folder " FLASH " could not be made ("); putn(r); put(")\n"); }

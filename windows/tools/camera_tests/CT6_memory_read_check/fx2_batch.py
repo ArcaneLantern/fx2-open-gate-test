@@ -39,6 +39,9 @@ PLANS = {
     # ILME-FX2 1.01 with every identity check the same. This replaces the separate check session (and the camera's re-plug after it).
     "og2560": ("check", "L13", "H5", "L16", "L19", "S16"),   # the 3840x2560 open gate (fourth kit's og2560), ran on this FX2 2026-11-26
     "squeeze": ("check", "L13", "L5", "S16"),                 # the squeezed open gate (pull request #3)
+    # LOCAL DIAGNOSTIC (2026-12-03, FX2_Report/emu/DUMP_RUN_PLAN.md state D): test3 (L13 L5 L16, which force-crashes on MOVIE) with the
+    # refresh-watchdog nop Q16 applied first, so the 2560 state can be held on MOVIE and dumped. Not for recording. Battery pull to end.
+    "wdoff_test3": ("check", "L13", "Q16", "L5", "L16"),
     "og57": ("check", "L13", "K5", "K16", "K19", "S16"),      # 5.7K, 5760x3840 (fifth kit's og57; one step per session ran on this FX2 2026-11-27)
     # LOCAL: the same plus A16 (De-Squeeze Display 1.3x shows 2.25:1, for 1.5x anamorphic lenses; needs S16 first, which these plans do).
     # A16 alone ran on this FX2 2026-11-27 on top of S16 and showed the 2.25:1 preview.
@@ -78,8 +81,13 @@ APP_CODE_WHAT = {
 # not depend on the camera's state.
 _STAGE = ("check",) + tuple(F.LOADER_STAGE)
 PLANS.update({"loader_try_%s" % plan: _STAGE + (step, "W30") for plan, step in F.LOADER_PLANS.items()})
-PLANS.update({"loader_install_%s" % plan: _STAGE + (step, "W40") for plan, step in F.LOADER_PLANS.items() if plan != "check"})
+# 2026-12-11 (camera): an install after loader_off left the off switch set, so the new loader started nothing ("C1 doesnt do anything").
+# Every install now ends with W59 (NOTHING TO DO when the switch is not set).
+PLANS.update({"loader_install_%s" % plan: _STAGE + (step, "W40", "W59") for plan, step in F.LOADER_PLANS.items() if plan != "check"})
 PLANS.update({"loader_status": ("W42",), "loader_uninstall": ("W41",), "loader_off": ("W58",), "loader_on": ("W59",)})
+# 2026-12-11 (LOCAL, stability review): loader_reinstall_* = the install, then the off switch removed (W59). Used after loader_off and a
+# battery pull: with the hook off nothing runs at power-on, so the camera is stock and the read-only check passes (no cards-out dance).
+PLANS.update({"loader_reinstall_%s" % plan: _STAGE + (step, "W40", "W59") for plan, step in F.LOADER_PLANS.items() if plan != "check"})
 NO_CHECK_PLANS = ("loader_status", "loader_uninstall", "loader_off", "loader_on")
 
 

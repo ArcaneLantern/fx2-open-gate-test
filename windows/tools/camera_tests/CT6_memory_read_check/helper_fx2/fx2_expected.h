@@ -371,7 +371,7 @@ static const unsigned char B317[] = {6,14,129,82};
 static const unsigned char B318[] = {6,64,129,82};
 static const unsigned char B319[] = {6,14,129,82};
 static const unsigned char B320[] = {6,64,129,82};
-#define FX2_LABEL "fx2read_v5"
+#define FX2_LABEL "fx2read_v6"
 #define CP_LO 0xc0000U
 #define CP_HI 0x9b00000U
 #define AVCAM_PHYS 0x401000000UL
@@ -605,6 +605,7 @@ static const struct dump_range dump_ranges[] = {
     {"paneltype", 0x19d9000, 1},
     {"dmmworkspace", 0x21a5000, 54},
     {"outrecs", 0x15cd000, 2},
+    {"wdflag", 0x19c4000, 1},
     {"display0", 0x1f9000, 1},
     {"display1", 0x1fa000, 1},
     {"display2", 0x721000, 1},

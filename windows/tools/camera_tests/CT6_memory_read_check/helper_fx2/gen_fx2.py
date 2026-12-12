@@ -75,7 +75,12 @@ DUMP_FIXED = (("shadow", 0x12FE000, 1), ("matrix", 0x11EA000, 2), ("sizetable", 
               # lie in these two pages; the tester's v3 dumps hold them: four records 3840x2160 / 1920x1080 x2 / 3840x2160, format code 2, type 0.
               # Per output (stride 0x2c from +4): w, h at +4/+6, format code at +0x20 (picture bytes x1 / x1.25 / x1.5 / x2 for codes 1-4,
               # 0x51ee00), type word at +0x28 (2: the FX2-only "rc_out" case, 1: 0x4c3/0x4c4)
-              ("outrecs", 0x15CD000, 2))
+              ("outrecs", 0x15CD000, 2),
+              # v6: the S-Ele Refresh watchdog's gate flag. 0x507d82 loads this byte and tests it (tst r1,#0x81)
+              # before the watchdog will reach its counter compare at 0x507d96. No v5 page covers it: the nearest
+              # is paneltype at 0x19D9000, 0x14a48 bytes away, which is why validation rows 4-5 read zero forever.
+              # One page is enough: only +0x5b8 (0x19c45b8) is read.
+              ("wdflag", 0x19C4000, 1))
 # v2: read LAST, because a failed read stops every read after it: the first four pages of the snapshot debug image, which the coprocessor
 # saves on an exception ('Snapshot Debug Image Saved' in the first test's kprint record; the code's tag 'SOLID_SSHOT')
 DUMP_LAST = (("snapshot", 0x9A21000, 4),)

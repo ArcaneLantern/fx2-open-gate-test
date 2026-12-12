@@ -43,7 +43,14 @@ MP_DESIGN_H = "expected_mp_ogfile2560_hs_s_fx2_v2.h"       # the kit's L19
 # X22: the kit's K19 (the 5.7K encoder side, 300 Mbps, MP4 headers at 5760x3840) built for a process outside the camera application.
 # Its own design header, so it never shares a table with X19's 4K one (382 sites here against 151).
 MP_DESIGN57_H = "expected_mp_ogfile57r300m1_fx2_v4.h"     # the kit's K19
-KIT_STEPS = ("L13", "H5", "P5", "L5", "L16", "S16", "K5", "J5", "K16", "E16")   # the kit's own libraries the helper runs
+# X24 / X25 (2026-12-07, LOCAL): the public kit's 6.9K encoder step C19 / C20 (6912x2880, 300 Mbps) for a process outside the camera
+# application. Its header is rebuilt from K19's by FX2_Report/emu/og69/step/make_mp69.py (the public og_beyond57k method); built at
+# levels 19/20 it gives the public C19 / C20 byte for byte, so the design is the public one.
+MP_DESIGN69_H = "expected_mp_ogfile69r300m1_fx2_v4.h"
+KIT_STEPS = ("L13", "H5", "P5", "L5", "L16", "S16", "K5", "J5", "K16", "E16", "R16", "C16", "M5", "M16", "I16", "G16", "B16",
+             "R17", "C17",
+             "E17", "S17", "K17", "K6", "L14",
+             "O16", "O17", "O18", "O19")   # E17..L14: 2026-12-08 (LOCAL, og69/keytrigger): the gate put-back for the C1 toggle; the kit's own libraries the helper runs (R17 / C17, 2026-12-08: the colour put-back, colour_back in fx2boot.sh)
 # The `check` plan is X21 alone: the kit's read-only check built to run from outside the camera application (GitHub issue #16). It
 # replaces "check X18", which said NOT READY from outside because the check looked for libmpr.so in its own process. X18 is kept in the
 # build (the encoder side's read-only verdict on its own), but no plan uses it.
@@ -56,10 +63,46 @@ PLANS = {"check": "X21", "og2560": "L13 H5 L16 X19 S16", "og2560pal": "L13 P5 L1
          "og57dsq": "L13 K5 K16 X22 S16 U37", "og57paldsq": "L13 J5 K16 X22 S16 U37",
          # 2026-12-04: 5.7K with the viewfinder at its true 3:2 shape (E16, dsq32_fx2_v1, public repo 8564d97): E16 sets S16's De-Squeeze
          # Display 1.3x words to 3:2, so with 1.3x set both screens show the whole frame unsqueezed. Display only. E16 goes after S16.
-         "og57evf": "L13 K5 K16 X22 S16 E16", "og57palevf": "L13 J5 K16 X22 S16 E16"}     # as fx2boot.sh
+         "og57evf": "L13 K5 K16 X22 S16 E16", "og57palevf": "L13 J5 K16 X22 S16 E16",
+         # 2026-12-06 (LOCAL draft): og57evf + ARRI LogC4 in place of S-Log3 (R16, logc4_fx2_v1, FX2_Report/emu/logc4). R16 goes last.
+         "og57evflogc4": "L13 K5 K16 X22 S16 E16 R16",
+         # 2026-12-07 (LOCAL): og57evflogc4 + ARRI Wide Gamut 4 in place of S-Gamut3.Cine (C16, awg4_fx2_v1, FX2_Report/emu/awg4). C16 goes last.
+         "og57evflc4awg4": "L13 K5 K16 X22 S16 E16 R16 C16",
+         # 2026-12-08 (LOCAL, FX2_Report/emu/og69/osd/mode): og57evflc4awg4, then the mode probe X28 (30 s; fx2boot.sh runs it after the plan)
+         "og57lc4probe": "L13 K5 K16 X22 S16 E16 R16 C16",
+         # 2026-12-08 (LOCAL, FX2_Report/emu/og69/sdsettings/DESIGN_CARDSEL.md): FX2BOOT/SETTINGS.TXT on the card picks the steps (X29 reads
+         # it; fx2boot.sh's cardsel block: gate 57k/off, log logc4/slog3, gamut awg4/sgamut3cine; defaults = og57evflc4awg4; errors = stock)
+         "cardsel": "X29",
+         # 2026-12-10 (LOCAL, FX2_Report/emu/loader_dsq): keysdsq = cardsel's trigger=keys baked in (no card, no SETTINGS.TXT): gate=57k
+         # (C1 = open gate + AF-keeping de-squeeze, U37), LogC4+AWG4 on C2, RED on C3. C1 fires on a double-tap then a 2 s hold (X31 v5).
+         # STEPS is cosmetic: key_mode (fx2boot.sh) does everything and exits before the step loop.
+         "keysdsq": "X31",
+         # 2026-12-07 (LOCAL, FX2_Report/emu/og69): 6.9K (6912x2880, public og69: M5/M16 = public C5/C16, X24 = public C19 outside the
+         # application). "-X23" = the 5.7K design's put-back first, allowed to refuse (fx2boot.sh). NOT YET RUN ON AN FX2.
+         "og69": "-X23 L13 M5 M16 X24 S16 B16", "og69lc4awg4": "-X23 L13 M5 M16 X24 S16 B16 R16 C16",
+         # the menu plans: X26 reads Sony's De-Squeeze Display at power-on: 2.0x = 6.9K, Off / 1.3x = 5.7K (fx2boot.sh select)
+         "menu": "X26", "menulc4awg4": "X26",
+         # menuall: as menu, plus the PP-menu colour steps (I16 LogC4 on S-Log2, G16 AWG4 on S-Gamut3; S-Log3 / S-Gamut3.Cine stay stock)
+         "menuall": "X26"}     # as fx2boot.sh
 PAYLOAD = ("fx2boot.sh", "fx2boot_coldboot.sh", "fx2cp.so", "fx2hook.so", "libJit_fx2_X21.so", "libJit_fx2_X18.so", "libJit_fx2_X19.so", "libJit_fx2_X20.so",
            "libJit_fx2_X22.so", "libJit_fx2_X23.so", "libJit_fx2_L13.so", "libJit_fx2_H5.so", "libJit_fx2_P5.so", "libJit_fx2_L5.so", "libJit_fx2_L16.so",
-           "libJit_fx2_S16.so", "libJit_fx2_K5.so", "libJit_fx2_J5.so", "libJit_fx2_K16.so", "libJit_fx2_U37.so", "libJit_fx2_E16.so")
+           "libJit_fx2_S16.so", "libJit_fx2_K5.so", "libJit_fx2_J5.so", "libJit_fx2_K16.so", "libJit_fx2_U37.so", "libJit_fx2_E16.so", "libJit_fx2_R16.so", "libJit_fx2_C16.so",
+           "libJit_fx2_X24.so", "libJit_fx2_X25.so", "libJit_fx2_X26.so", "libJit_fx2_M5.so", "libJit_fx2_M16.so", "libJit_fx2_I16.so", "libJit_fx2_G16.so", "libJit_fx2_B16.so",
+           "libJit_fx2_X27.so",      # 2026-12-08 (LOCAL): the power-on message, last so the carriers before it keep their numbers
+           "libJit_fx2_X28.so",      # 2026-12-08 (LOCAL): the mode probe (og57lc4probe only), after X27 for the same reason: new carrier W84
+           # 2026-12-08 (LOCAL, FX2_Report/emu/og69/putback): the colour put-back steps (the kit's R17 / C17), last: new carriers W85, W86
+           "libJit_fx2_R17.so", "libJit_fx2_C17.so",
+           # 2026-12-08 (LOCAL, FX2_Report/emu/og69/sdsettings): the power-on card check (og57lc4probe only), last: new carrier W87
+           "libJit_fx2_X29.so",
+           # 2026-12-08 (LOCAL, FX2_Report/emu/og69/keyprobe): the button probe (plan cardsel with probe=keys), last: new carrier W88
+           "libJit_fx2_X30.so",
+           # 2026-12-08 (LOCAL, FX2_Report/emu/og69/keytrigger): the key watcher (plan cardsel with trigger=keys), last: new carrier W89
+           "libJit_fx2_X31.so",
+           # 2026-12-08 (LOCAL, og69/keytrigger): the kit's gate put-back steps for the C1 toggle (with X23), last: new carriers W90..W94
+           "libJit_fx2_E17.so", "libJit_fx2_S17.so", "libJit_fx2_K17.so", "libJit_fx2_K6.so", "libJit_fx2_L14.so",
+           # 2026-12-10 (LOCAL, FX2_Report/emu/red): C3 = RED Log3G10 + REDWideGamutRGB (O16 O18) and its put-back (O17 O19), last: new carriers
+           # W95..W98 (the last four of the W80..W98 overflow range)
+           "libJit_fx2_O16.so", "libJit_fx2_O17.so", "libJit_fx2_O18.so", "libJit_fx2_O19.so")
 CTL = (("W30", "MODE_RUN", None, "RAM only: start the start-up loader's helper once, now, from the RAM copy (the chosen plan); no flash is written"),
        ("W40", "MODE_INSTALL", None, "FLASH: install the start-up loader (copies its checked files to /etc/fx2boot and writes /etc/ld.so.preload)"),
        ("W41", "MODE_UNINSTALL", None, "FLASH: uninstall the start-up loader (removes /etc/ld.so.preload first, then /etc/fx2boot and earlier research builds' files)"),
@@ -77,7 +120,18 @@ CTL = (("W30", "MODE_RUN", None, "RAM only: start the start-up loader's helper o
        ("W62", "MODE_PLAN", "og57dsq", "RAM only: choose the helper's plan: og57dsq (og57 + the De-Squeeze Display menu: L13 K5 K16 X22 S16 U37)"),
        ("W63", "MODE_PLAN", "og57paldsq", "RAM only: choose the helper's plan: og57paldsq (og57pal + the De-Squeeze Display menu: L13 J5 K16 X22 S16 U37)"),
        ("W64", "MODE_PLAN", "og57evf", "RAM only: choose the helper's plan: og57evf (og57 + the viewfinder at 3:2 through De-Squeeze Display 1.3x, E16: L13 K5 K16 X22 S16 E16)"),
-       ("W65", "MODE_PLAN", "og57palevf", "RAM only: choose the helper's plan: og57palevf (og57pal + the viewfinder at 3:2, E16: L13 J5 K16 X22 S16 E16)"))
+       ("W65", "MODE_PLAN", "og57palevf", "RAM only: choose the helper's plan: og57palevf (og57pal + the viewfinder at 3:2, E16: L13 J5 K16 X22 S16 E16)"),
+       ("W66", "MODE_PLAN", "og57evflogc4", "RAM only: choose the helper's plan: og57evflogc4 (og57evf + ARRI LogC4 in place of S-Log3, R16: L13 K5 K16 X22 S16 E16 R16)"),
+       ("W67", "MODE_PLAN", "og57evflc4awg4", "RAM only: choose the helper's plan: og57evflc4awg4 (og57evflogc4 + ARRI Wide Gamut 4 in place of S-Gamut3.Cine, C16: L13 K5 K16 X22 S16 E16 R16 C16)"),
+       ("W68", "MODE_PLAN", "og69", "RAM only: choose the helper's plan: og69 (6.9K, 6912x2880 2.4:1 for 1.6x anamorphic lenses, 23.98p/24p; NOT YET RUN ON AN FX2: -X23 L13 M5 M16 X24 S16 B16)"),
+       ("W69", "MODE_PLAN", "og69lc4awg4", "RAM only: choose the helper's plan: og69lc4awg4 (og69 + ARRI LogC4 + AWG4, R16 C16: -X23 L13 M5 M16 X24 S16 B16 R16 C16)"),
+       ("W70", "MODE_PLAN", "menu", "RAM only: choose the helper's plan: menu (Sony's De-Squeeze Display picks at power-on: 2.0x = og69 6.9K, Off / 1.3x = og57evf 5.7K)"),
+       ("W71", "MODE_PLAN", "menulc4awg4", "RAM only: choose the helper's plan: menulc4awg4 (as menu, with ARRI LogC4 + AWG4 on both: 2.0x = og69lc4awg4, Off / 1.3x = og57evflc4awg4)"),
+       ("W72", "MODE_PLAN", "menuall", "RAM only: choose the helper's plan: menuall (De-Squeeze picks 2.0x = 6.9K / Off, 1.3x = 5.7K; Picture Profile picks the look: S-Log2 = LogC4, S-Gamut3 = AWG4, S-Log3 / S-Gamut3.Cine = stock; I16 G16)"),
+       ("W73", "MODE_PLAN", "og57lc4probe", "RAM only: choose the helper's plan: og57lc4probe (og57evflc4awg4 with the read-only card check X29 first, then the mode probe X28: 30 s of the STILL/MOVIE words and a mode badge on the screen; X29, L13 K5 K16 X22 S16 E16 R16 C16, X28)"),
+       ("W74", "MODE_PLAN", "cardsel", "RAM only: choose the helper's plan: cardsel (FX2BOOT/SETTINGS.TXT on the card picks at power-on, read by X29: gate=57k|off, log=logc4|slog3, gamut=awg4|sgamut3cine, probe=keys|off (keys: the button probe X30 after the plan, 74 s), trigger=power|keys (keys: nothing at power-on; hold C1 2 s in STILL = open gate, C2 = colour, C3 = RED Log3G10 + REDWideGamutRGB, hold again = back to stock; key watcher X31); no file = og57evflc4awg4; anything not understood = stock: L13 K5 K16 X22 S16 E16 + R16|R17 + C16|C17)"),
+       # 2026-12-10 (LOCAL, FX2_Report/emu/loader_dsq): keysdsq = cardsel's trigger=keys baked in, no card. 2026-12-11: de-squeeze (U37) + double-tap dropped; C1 = 5.7K gate on a 2 s hold.
+       ("W75", "MODE_PLAN", "keysdsq", "RAM only: choose the helper's plan: keysdsq (cardsel's trigger=keys baked in, no card / no SETTINGS.TXT: 5.7K open gate on C1, LogC4+AWG4 on C2, RED Log3G10 + REDWideGamutRGB on C3, each on a 2 s hold in STILL; hold again = back to stock; key watcher X31)"))
 
 APP_HELPERS = r'''/* ---- FX2 start-up loader, "outside" build (helper_fx2/sdboot/build_fx2boot.py). This library does NOT run inside the camera application: it
  * finds the one process named APP_COMM and reaches that process's MP_LIB through /proc/<pid>/maps and /proc/<pid>/mem, where the kit's level
@@ -460,6 +514,62 @@ def main():
     pin("X22", "libJit_fx2_X22.so", x22, "the kit's level 19 for a process outside the camera application: applies the 5.7K encoder-side design ogfile57r300m1_fx2_v4 (as K19)")
     pin("X23", "libJit_fx2_X23.so", x23, "the kit's level 20 for a process outside the camera application: puts back the 5.7K encoder-side design ogfile57r300m1_fx2_v4 (as K20)")
 
+    # X24 / X25 (2026-12-07, LOCAL): the public 6.9K encoder step C19 / C20 for a process outside the camera application. Same levels, own header.
+    mp69_flags = FLAGS + ["-Wl,-soname,libJit.so", "-I", str(HELPER), '-DMP_H="%s"' % MP_DESIGN69_H, "-DAVCAM_PHYS=0x401000000UL"]
+    x24 = cc(mp69_flags + ["-DLEVEL=19", gen.name], HERE / "libJit_fx2_X24.so")
+    x25 = cc(mp69_flags + ["-DLEVEL=20", gen.name], HERE / "libJit_fx2_X25.so")
+    for n, b in (("X24", x24), ("X25", x25)):
+        check_freestanding(n, b, "libJit.so")
+    pin("X24", "libJit_fx2_X24.so", x24, "LOCAL: the kit's level 19 for a process outside the camera application: applies the 6.9K encoder-side design ogfile69r300m1_fx2_v4 (as the public C19)")
+    pin("X25", "libJit_fx2_X25.so", x25, "LOCAL: the kit's level 20 for a process outside the camera application: puts back the 6.9K encoder-side design ogfile69r300m1_fx2_v4 (as the public C20)")
+
+    # X26 (2026-12-07, LOCAL): the menu plans' selector, fx2boot_sel.c: reads Sony's De-Squeeze Display word in the camera application
+    # (read-only; no import, no write anywhere but the result file). fx2boot_sel.h is generated from appFw.so by og69/selector/gen_sel_h.py.
+    x26 = cc(FLAGS + ["-Wl,-soname,libJit.so", "fx2boot_sel.c"], HERE / "libJit_fx2_X26.so")
+    check_freestanding("X26", x26, "libJit.so")
+    pin("X26", "libJit_fx2_X26.so", x26, "LOCAL: the menu plans' selector, read-only: Sony's De-Squeeze Display setting in the camera application (0 Off, 1 1.3x, 2 2.0x)")
+
+    # X27 v3 (2026-12-10, LOCAL, FX2_Report/emu/og69/osd/native): Sony-native box (fx2boot_ui.h, fx2boot_ui_font.h); emu_native_msg.py 23/23.
+    # X27 (2026-12-08, LOCAL, FX2_Report/emu/og69/osd): the power-on message, fx2boot_msg.c. Draws a banner naming the plan on the screen
+    # overlay (rows 208..271 of the two 640x480 RGBA4444 buffers im.elf maps from /dev/mem) for 1.5 s, then puts the saved rows back.
+    # No import; writes nothing else but its result file. v2 (2026-12-08): drawn in screen columns (+128 mod 640); zig 0.17.1 gives 2d97808f... (17/17 emulated). v1 c6759c40 wrapped on screen.
+    x27 = cc(FLAGS + ["-Wl,-soname,libJit.so", "fx2boot_msg.c"], HERE / "libJit_fx2_X27.so")
+    check_freestanding("X27", x27, "libJit.so")
+    pin("X27", "libJit_fx2_X27.so", x27, "LOCAL: the on-screen message (v3, 2026-12-10, Sony-native): a 1.5 s box in the camera's own font, centred on the screen overlay; writes only the box's own words, nothing written back; writes nothing else")
+
+    # X28 (2026-12-08, LOCAL, FX2_Report/emu/og69/osd/mode): the mode probe, fx2boot_mode.c (= mode/fx2mode.c, emu_mode.py 21/21). Reads five
+    # words of the camera application (after checking 5 accessors + 2 getters against appFw.so 1.01) every 100 ms for 30 s, and keeps a
+    # 100x26 badge at the screen's top left in both overlay buffers (rows 40..65, buffer columns 168..267; only words that differ are
+    # rewritten). No import; writes nothing else but its result file. Run only by the plan og57lc4probe, after the plan is done.
+    x28 = cc(FLAGS + ["-Wl,-soname,libJit.so", "fx2boot_mode.c"], HERE / "libJit_fx2_X28.so")
+    check_freestanding("X28", x28, "libJit.so")
+    pin("X28", "libJit_fx2_X28.so", x28, "LOCAL: the mode probe: 30 s of five STILL/MOVIE words (read only) and a 100x26 mode badge on the screen overlay (rows 40..65); writes nothing else")
+
+    # X29 (2026-12-08, LOCAL, FX2_Report/emu/og69/sdsettings/probe): the power-on card check, fx2boot_card.c (= probe/fx2cardprobe.c, the
+    # kit's USB probe "cardprobe", built with its own report file and label; emu_cardprobe.py 49/49 for both). READ-ONLY: opens /dev/mmcb and
+    # /dev/mmcb1 O_RDONLY, whole 4 KiB aligned reads, at most 8 MiB; writes only /tmp_wbshd/fx2boot_X29.txt. Run only by og57lc4probe, right
+    # after the plan is read, in a process of its own with a 10 s limit (fx2boot.sh card_check); its outcome never changes the plan.
+    x29 = cc(FLAGS + ["-Wl,-soname,libJit.so", '-DRESULT_PATH="/tmp_wbshd/fx2boot_X29.txt"', '-DWHO="X29"', "fx2boot_card.c"], HERE / "libJit_fx2_X29.so")
+    check_freestanding("X29", x29, "libJit.so")
+    pin("X29", "libJit_fx2_X29.so", x29, "LOCAL: the power-on card check, read-only: the SD card's MBR, exFAT fields, root folder and FX2BOOT/SETTINGS.TXT; writes only its report")
+
+    # X30 (2026-12-08, LOCAL, FX2_Report/emu/og69/keyprobe): the button probe, fx2boot_keyprobe.c (= keyprobe/fx2keyprobe.c, emu_keyprobe.py).
+    # Reads an 8 MiB window of appFw.so's .bss in im.elf (offsets 0x8400000..0x8c00000, after the same 7 code checks as X28) every 250 ms for
+    # 74 s and logs each word that changes; a 176x26 badge at the top left shows the phase prompts (rows 40..65, buffer columns 168..343).
+    # No import; writes nothing else but its result file (<= 240 KiB). Run only by the plan cardsel when SETTINGS.TXT says probe=keys.
+    x30 = cc(FLAGS + ["-Wl,-soname,libJit.so", "fx2boot_keyprobe.c"], HERE / "libJit_fx2_X30.so")
+    check_freestanding("X30", x30, "libJit.so")
+    pin("X30", "libJit_fx2_X30.so", x30, "LOCAL: the button probe: 74 s of an 8 MiB window of the camera application (read only), phase prompts in a 176x26 badge on the screen overlay (rows 40..65); writes nothing else")
+
+    # X31 v3 (2026-12-10, LOCAL, FX2_Report/emu/og69/osd/native): Sony-native chip + loading ring; emu_native_keywatch.py 61/61.
+    # X31 (2026-12-08, LOCAL, FX2_Report/emu/og69/keytrigger): the key watcher, fx2boot_keywatch.c (= keytrigger/fx2keywatch.c, emu_keywatch.py).
+    # After the same 7 code checks as X28, reads C1/C2/C3's held words (appFw+0x86c0808, 0x54 bytes) and the system_mode word every 100 ms
+    # until C1 or C2 is held 2 s in STILL (or armed in MOVIE/playback, then STILL); ends with FIRE c1|c2 or STOP. Badge prompts at the top
+    # left (rows 40..65). Writes only its own report /tmp_wbshd/fx2boot_X31.txt. Run only by the plan cardsel when SETTINGS.TXT says trigger=keys.
+    x31 = cc(FLAGS + ["-Wl,-soname,libJit.so", "fx2boot_keywatch.c"], HERE / "libJit_fx2_X31.so")
+    check_freestanding("X31", x31, "libJit.so")
+    pin("X31", "libJit_fx2_X31.so", x31, "LOCAL: the key watcher (v3, on/off; 2026-12-10 Sony-native chip with a loading ring over the 2 s hold): C1/C2 held words + the mode word of the camera application (read only) until a 2 s hold in STILL; the chip on the screen overlay (screen 40,40, 40 rows); writes only its own report")
+
     cp = cc(["-target", "aarch64-linux-gnu", "-std=gnu11", "-O1", "-Wall", "-Wextra", "-Werror", "-fPIC", "-shared", "-nostdlib", "-ffreestanding",
              "-fno-stack-protector", "-fno-builtin", "-fno-asynchronous-unwind-tables", "-Wl,--no-undefined", "-Wl,-z,now", "-g0", "-s",
              "-Wl,-z,max-page-size=4096", "-Wl,-soname,libsencore.so", "fx2cp.c", str(DEV / "nflasha15/lib/libosal_uipc.so"), str(DEV / "nflasha7/lib/libc-2.25.so")],
@@ -536,17 +646,18 @@ def main():
         parts = [(o, b[o:o + CHUNK]) for o in range(0, len(b), CHUNK)]
         for k, (off, chunk) in enumerate(parts):
             step += 1
-            name = "W%d" % step
+            wn = step if step < 30 else 80 + (step - 30)
+            name = "W%d" % wn
             h = put_dir / ("put_%s.h" % name)
             h.write_text("/* GENERATED by build_fx2boot.py: %s, bytes %d to %d of %d. Do not edit. */\n" % (n, off, off + len(chunk), len(b))
                          + '#define PUT_NAME "%s"\n#define PUT_TOTAL %dUL\n#define PUT_OFFSET %dUL\n' % (n, len(b), off)
                          + "static const u8 put_bytes[%d] = { %s };\n" % (len(chunk), c_bytes(chunk)), encoding="utf8", newline="\n")
-            lib = cc(FLAGS + ["-Wl,-soname,libJit.so", "-DLEVEL=%d" % step, '-DPUT_H="put/%s"' % h.name, "fx2boot_put.c"], HERE / ("libJit_fx2_%s.so" % name))
+            lib = cc(FLAGS + ["-Wl,-soname,libJit.so", "-DLEVEL=%d" % wn, '-DPUT_H="put/%s"' % h.name, "fx2boot_put.c"], HERE / ("libJit_fx2_%s.so" % name))
             check_freestanding(name, lib, "libJit.so")
             piece = "" if len(parts) == 1 else ", piece %d of %d" % (k + 1, len(parts))
             pin(name, "libJit_fx2_%s.so" % name, lib, "RAM only: bring %s (%d bytes%s) of the start-up loader to the camera's RAM disk" % (n, len(b), piece))
             order.append(name)
-    assert step < 30
+    assert step < 30 + 19, "carriers W80..W98 are the overflow range"
     for name, mode, plan, what in CTL:
         extra = ['-DPLAN_NAME="%s"' % plan] if plan else []
         lib = cc(FLAGS + ["-Wl,-soname,libJit.so", "-DLEVEL=%s" % name[1:], "-DMODE=%s" % mode] + extra + ["fx2boot_ctl.c"], HERE / ("libJit_fx2_%s.so" % name))

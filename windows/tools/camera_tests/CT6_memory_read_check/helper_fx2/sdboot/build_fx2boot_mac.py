@@ -21,6 +21,9 @@ SKIP = {
     "libJit_fx2_X22.so", "libJit_fx2_X23.so",
     "fx2cp.so",
     "libJit_fx2_X21.so",
+    # 2026-12-08 (LOCAL): the og69 X-steps are kept byte for byte too (they need the helper's design headers and were proven with zig 0.17.1);
+    # only the files that change with the X27 message are rebuilt.
+    "libJit_fx2_X24.so", "libJit_fx2_X25.so", "libJit_fx2_X26.so",
 }
 
 _real_cc = B.cc

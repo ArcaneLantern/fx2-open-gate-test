@@ -3,6 +3,63 @@
 **Experimental. Firmware 1.01 only.** Read [Before you install: what this can do](#before-you-install-what-this-can-do) first.
 This page replaces the notes of the `sdboot-research` branch (`sdboot_research/`), whose hook it rebuilds.
 
+## Stable plan: `keysdsq` (C1 / C2 / C3 keys, camera-verified 2026-12-11)
+
+The recommended plan. Nothing is applied at power-on: the camera starts stock and a key watcher (`X31`) waits for a 2-second hold
+of a custom key **in STILL**. Holding the same key again puts that change back. No `SETTINGS.TXT` is needed.
+
+| Key (2 s hold in STILL) | On | Hold again |
+|---|---|---|
+| **C1** | 5.7K open gate, 5760x3840 (`L13 K5 K16 X22 S16 E16`) | stock (`E17 S17 X23 K17 K6 L14`) |
+| **C2** | ARRI LogC4 + ARRI Wide Gamut 4 (`R16 C16`) | S-Log3 / S-Gamut3.Cine (`R17 C17`) |
+| **C3** | RED Log3G10 + REDWideGamutRGB (`O16 O18`) | S-Log3 / S-Gamut3.Cine (`O17 O19`) |
+
+A short banner on the camera screen confirms each change ("5.7K OPEN GATE", "OPEN GATE OFF", "ARRI LOGC4 + AWG4",
+"ARRI LOOK OFF", "RED LOG3G10 + RWG", "RED LOOK OFF").
+
+**What makes this build stable** (all exercised offline: flow test 181/181, key-watcher emulator 68/68; the C1 on/off path
+camera-verified on an FX2 1.01, NTSC):
+
+- **Keys do nothing in MOVIE or playback.** C1–C3 stay free for your own settings while filming. A key still held when you switch
+  back to STILL must be released before it counts.
+- **A key action that fails part-way undoes exactly what it applied**, newest first, shows "C1 FAILED: GATE OFF" (or C2/C3), and the
+  watch carries on, and the Rule B counter goes back to what it was. If the undo itself cannot finish, the loader stops for that
+  power-on with "DO NOT RECORD" on the screen and the log says how to get back to stock (usually: battery out for 10 s).
+- **SD card out = stock at power-on** (the card is still the on/off switch).
+- **Switching off in the middle of a key action** no longer blocks the next power-on: the old helper stops before its next step.
+- **The log shows the real reason** a step refused, and a cut key-watcher report is retried (3 times) instead of ending the watch.
+- **Every install now ends by switching the hook on** (`W59`), so an install after `loader_off` cannot leave the keys dead.
+
+### Install (first time)
+
+1. In the camera's custom-key menu, set C1, C2 and C3 to **Not set**, so the hold does nothing else.
+2. Battery out 10 s, battery in, power on in **STILL**, USB (Mass Storage) to the computer.
+3. Run `loader_install_keysdsq` (`macos/….command` or `windows/….cmd`). Type `FLASH`, then the firmware version shown in the
+   camera's menu (`1.01`). It must end with the step check READY and `W40` DONE.
+4. Switch the camera off and on. In STILL, hold C1 for 2 s: the banner shows the gate on. Hold again: off.
+5. Run `loader_status` to read the log (every step `DONE`).
+
+### Reinstall / update an installed loader
+
+1. `loader_off` (type `FLASH`, firmware version). The hook stays but starts nothing, so the pre-install check reads a stock camera.
+2. Battery out 10 s, power on in **STILL**.
+3. `loader_reinstall_keysdsq` (type `FLASH`, firmware version). It takes `/etc/ld.so.preload` out before copying (the hook file in use
+   is never overwritten), writes it back last, and switches the hook on again.
+4. Switch off and on, test C1, run `loader_status`.
+
+### Undo and recovery
+
+- `loader_uninstall` removes everything (run it before a firmware update).
+- `loader_off` / `loader_on` keep the loader installed but stop or restart it.
+- Rule B (below) removes the loader by itself after three failed applies in a row.
+
+### Known limits
+
+- Firmware 1.01 and an NTSC-set camera (23.98p / 24p) only. C1 uses the NTSC step `K5`; on a PAL-set camera it is untested.
+- If C2 was on when the loader is uninstalled, the AWG4 colour table stays in the camera's settings (it survives a battery pull).
+  Hold C2 off before `loader_uninstall`, or run `awg4_undo_usb` afterwards.
+- Old step files from earlier installs stay in `/etc/fx2boot` until `loader_uninstall`.
+
 ## Where the first attempt was stuck (short report)
 
 - The hook of the research branch (`/etc/ld.so.preload`) works: on a real FX2 it was loaded into the small programs the camera

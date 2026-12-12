@@ -371,8 +371,11 @@ SENSER_PART_MAX = 0x100000
 USB_PACKET = 512
 
 
-def read_service_answer(driver, sequence, log=None):
+def read_service_answer(driver, sequence, log=None, first_timeout_ms=None):
     """Read one service answer: (response code, data). Our own reader; it sends nothing.
+
+    first_timeout_ms: how long to wait for the first header (None: the driver's default, 5 s with libusb). The library write needs
+    longer: the camera answers SET_FILE2 only after the library has run (R16 writes 903 words and took 5-8 s on 2026-12-07).
 
     PMCA-RE's reader reads 512 bytes after every 0x8000 and throws them away. On Windows with
     libusb-win32 this camera sends no padding there, so that reader drops real data, drifts, and
@@ -383,9 +386,12 @@ def read_service_answer(driver, sequence, log=None):
     Every read asks for a multiple of the 512-byte packet size and never for more than the part
     still owes, so a read cannot overflow and cannot swallow the next header.
     """
+    wait = [first_timeout_ms]
+
     def read_header():
         for _ in range(4):                               # tolerate empty reads (zero-length packets)
-            raw = driver.read(SENSER_HEADER_SIZE)
+            raw = driver.read(SENSER_HEADER_SIZE) if wait[0] is None else driver.read(SENSER_HEADER_SIZE, 0, wait[0])
+            wait[0] = None                               # only the first header waits longer
             if raw:
                 break
         if len(raw) != SENSER_HEADER_SIZE:

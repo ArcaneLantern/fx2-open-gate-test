@@ -758,6 +758,9 @@ KNOWN_LIBS = {}
 REMOVE_HINT = "run the read-only check with --remove-library and that SHA-256"
 
 
+LIB_ANSWER_MS = 30000                               # wait for the answer to the library write (SET_FILE2); R16 runs 5-8 s
+
+
 class Guard(c.ServiceGuard):
     """CT1's guard plus the two rules a write needs: only onto the library path, and only once."""
 
@@ -774,7 +777,9 @@ class Guard(c.ServiceGuard):
         device = self._device
         header = struct.pack(c.SENSER_HEADER, len(data), pFunc, device._sequence, 0, 0, 0, 0)
         device.driver.write(header + bytes(data))                      # one write, as the Erlla client does it
-        response, out = c.read_service_answer(device.driver, device._sequence, self.session.log)
+        # the library write is answered only after the library has run: wait up to 30 s for it, not the driver's 5 s
+        wait = LIB_ANSWER_MS if len(data) == self._big else None
+        response, out = c.read_service_answer(device.driver, device._sequence, self.session.log, wait)
         device._sequence += 1
         return response, out
 

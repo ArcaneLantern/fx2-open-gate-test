@@ -48,12 +48,74 @@ import ct6_level1_run as R  # noqa: E402
 FIRMWARE, MODEL, BUILD = "1.01", "ILME-FX2", "fx2_101"
 S3 = HERE / "helper_fx2"                       # this kit's folder (the name S3 is kept from s3_run.py)
 PINS = {"check": ("libJit_fx2_check.so", "a5bfb54714b684ada9e24076be1a007f77c2caa1b058c89c34d07984760c87cb"),      # fx2read_v5 (2026-11-27, fifth kit: PAL sites)
-        "dump": ("libJit_fx2_dump.so", "8ad8e1ff4a341ab2b8ce2118d0ad6a17076d72b3aaa8be33e025cf6159f48345")}
+        "dump": ("libJit_fx2_dump.so", "185ad352b424d77893461be3504aedaada689e2d0f59ca5bb481b04dda046819"),
+        # LOCAL 2026-12-04: the watchdog sampler, its own read-only library (helper_fx2/fx2sample.c, reviewed by Claude; zig 0.13.0,
+        # v6's flags). Reads 4 pages up to 400 times in <= 2 s. Run it right after a dump, in the same camera state.
+        # 2026-12-04 second build: /dev/mem opened O_SYNC as v6 (the first build a284fb14 read a cached buffer: session 2 invalid), plus a
+        # page-hash self-check ("pages ... ok" / "INVALID: pages identical").
+        "sample": ("libJit_fx2_sample.so", "5c5c3ae8720550ba7cf0cd5d04dab4c70ade18bb30b86b86ec51d5f68078d836"),
+        # LOCAL 2026-12-07 (AWG4 research): fx2read_v7mx = the v6 dump + two RAM pages, "rgbmtx" 0x14BF000 (the SET_RGB_MATRIX copy at
+        # +0xcde..+0xcf0) and "rawmtx" 0x15E1000 (RawColorMatrix at +0xd78..+0xd98). Read-only. Built from build_v6's header with the two
+        # rows added (zig 0.13.0, v6 rebuilt 185ad352 byte for byte first); code identical to v6 apart from address shifts.
+        # See FX2_Report/emu/awg4/FINDINGS_AWG4.md and build_v7mx/.
+        "dumpmx": ("libJit_fx2_dump_mx.so", "4cc880c51f22cfc01b7a4e1023eb127a82b2952c1ec5e0c673ff36198220b7b1"),
+        # LOCAL 2026-12-07 (AWG4 research): fx2read_v7lm = v7mx + 8 RAM pages "lmat" 0x1639000..0x1640FFF = the whole backup block 0x02a4000d
+        # (RAM 0x163952C, 0x7000 bytes) that holds the S-Log gamut matrices: table A (S-Gamut3.Cine) at +0x66A0, table B (S-Gamut3) at +0x673C.
+        # Read-only. Built from build_v7mx with the one row added (zig 0.13.0; v7mx rebuilt 4cc880c5 byte for byte first; code identical
+        # to v7mx apart from address shifts). See FX2_Report/emu/awg4/FINDINGS_AWG4.md section 5 and build_v7lm/.
+        "dumplm": ("libJit_fx2_dump_lm.so", "df29fcfac067f59e90c4217575974f0b94fbde0a0b19ede6f92e0392e7a92c59"),
+        # LOCAL 2026-12-08 (on-screen message research): fx2osdprobe_v1, READ-ONLY. Prints im.elf's /dev/mem map lines and the two 640x480
+        # overlay buffers at physical 0x438996000 / 0x43a734000 (only if im.elf maps them this boot) as runs. Source, build and 15/15 Unicorn
+        # check: FX2_Report/emu/og69/osd/. Render with FX2_Report/emu/og69/osd/osd_render.py <session folder>.
+        "osdprobe": ("libJit_fx2_osdprobe.so", "c9516aa9c4b73356ff70b9fa70393a9d1e10a53feda09614634f837270506fa4"),
+        # LOCAL 2026-12-08 (power-on message, RAM test): fx2msg_v1 = the loader's step X27 (libJit_fx2_X27.so, same bytes). WRITES ONLY THE
+        # SCREEN OVERLAY: rows 208..271 of the two 640x480 overlay buffers for 1.5 s, then puts the saved rows back. Nothing else in memory,
+        # no setting, no flash. Run here inside im.elf with its default text. Source and 17/17 Unicorn check: FX2_Report/emu/og69/osd/.
+        # v2 (2026-12-08): drawn in screen columns (the screen shows buffer column (x + 128) mod 640); v1 was c6759c40 (banner wrapped).
+        "osdmsg": ("libJit_fx2_osdmsg.so", "2d97808f182e58f23d1f0ec6b548b8e4adc032e770bd1b77519384c0cbb4612b"),
+        # LOCAL 2026-12-08 (corner-badge persistence probe, DeepSeek ram_method/BRAINSTORM.md section 6): fx2badge_v1. WRITES ONLY THE
+        # SCREEN OVERLAY: four 100x26 badges near the corners of both overlay buffers, each word ONCE, then reads them back every 10 ms
+        # for 5 s and leaves them (the test is whether the camera repaints them). No setting, no flash. Source, build and 21/21 Unicorn
+        # check: FX2_Report/emu/og69/osd/badge/.
+        "osdbadge": ("libJit_fx2_osdbadge.so", "4a49cd5e1ce185d0e8283514cffe26f412e784c7df2a5be5ea23c303772d73db"),
+        # LOCAL 2026-12-08 (settings file on the card): fx2cardprobe_v1, READ-ONLY. Opens the card's raw block nodes /dev/mmcb and /dev/mmcb1
+        # O_RDONLY (whole 4 KiB aligned reads, at most 8 MiB), prints the MBR, the exFAT boot sector, the root folder and the first 4 KiB of
+        # FX2BOOT/SETTINGS.TXT (any case). Writes nothing to the card. Source, build and 49/49 Unicorn check against macOS-made card images:
+        # FX2_Report/emu/og69/sdsettings/probe/ (FINDINGS_CARDPROBE.md).
+        "cardprobe": ("libJit_fx2_cardprobe.so", "91460b6c6de68dbcd86318662a7876e1bc2c3dfdd04ad78690fab06aa63dad6d"),
+        # LOCAL 2026-12-09 (RAW writer P1/P2, ram_method/RAW_WRITER_FEASIBILITY.md section 6): fx2cardspeed_v1. Source, build and the 76/76
+        # Unicorn dry run against a macOS-made exFAT image: FX2_Report/emu/ram_method/cardspeed/.
+        # cardread (P1): READ-ONLY. /dev/mmcb1 O_RDONLY|O_DIRECT, up to 1 GiB from 1 GiB in, 1/4/16 MiB blocks, 10 s per block size; MB/s.
+        "cardread": ("libJit_fx2_cardread.so", "417e796aa3f3149131dd9ef2ca36523c93c52804daee1210d8c6775d799d3a6f"),
+        # cardwrite (P2): WRITES THE MEMORY CARD, only inside RAWCAP.BIN (made by cardspeed/make_rawcap.py): finds it itself (exFAT, read-only),
+        # checks its RAWCAP01 header, then up to 1 GiB of a counter pattern in 4 MiB O_DIRECT blocks, 30 s at most; a guard before every
+        # write call. Nothing in the camera's memory, settings or flash. Needs --writes-card. Check afterwards with cardspeed/verify_rawcap.py.
+        "cardwrite": ("libJit_fx2_cardwrite.so", "a559b645f717ef8a8cf49225856734577986593ef3a8104c9e9937ff4df7bcfc"),
+        # LOCAL 2026-12-09 (RAW writer P4, RAW_WRITER_FEASIBILITY.md section 7): fx2rawscan_v1. Source, build and the 76/76 Unicorn dry run
+        # (fake /dev/mem with a synthetic Bayer frame + the cardspeed exFAT image): FX2_Report/emu/ram_method/rawscan/.
+        # rawscan (P4b): READ-ONLY. /dev/mem O_RDONLY|O_SYNC, ONLY the two memrsv :uc pools, 64 MiB views, aligned 8-byte loads, a SIGBUS
+        # guard; a 16 KiB sample per MiB read twice 50 ms apart; one line per tile; stops at 45 s. Analyse with rawscan/rawscan_analyze.py.
+        "rawscan": ("libJit_fx2_rawscan.so", "d31d1425caf9978deefe0feafbfb15f2c494952b06903b7cac6b04d2c1ec4fdd"),
+        # rawgrab (P4c): WRITES THE MEMORY CARD, only inside RAWCAP.BIN, with cardwrite's guard: copies ONE pool span (the request sector
+        # written by rawscan/rawgrab_render.py request; <= 128 MiB, inside one pool) twice, each 4 MiB block ~1 frame apart. Reads memory,
+        # never writes it. Needs --writes-card. Then rawscan/rawgrab_render.py render.
+        "rawgrab": ("libJit_fx2_rawgrab.so", "bfb4a67f30b8cd810417a52e3b651ed8a15c641cc65261ecaffece0246a25722"),
+        # LOCAL 2026-12-09 (P4, after S1 found every frame buffer frozen during the USB session): the DEFERRED scan. Source + the 50/50
+        # Unicorn dry run (emu_rawscan.py --deferred): FX2_Report/emu/ram_method/rawscan/. rawscan stays pinned at d31d1425 (ran on the FX2).
+        # rawscanlater: READ-ONLY on memory, but it LEAVES A PROCESS RUNNING: writes the scanner (fx2rawscan_later.elf, embedded) to
+        # /tmp/fx2rawscan_later, starts it (vfork + setsid + execve, nice 19) and returns. After the USB cable is pulled the scanner waits for
+        # the camera to come alive (<= 180 s), 25 s more, scans like rawscan, leaves /tmp_wbshd/fx2rawscan_later.txt and exits. Battery out ends it.
+        "rawscanlater": ("libJit_fx2_rawscanlater.so", "0251b28f3a3c4c681ca1b610ef7998141dbaced4860f75c590fff25c2c8d17d2"),
+        # rawfetch: READ-ONLY. Copies /tmp_wbshd/fx2rawscan_later.txt (or the unfinished .part) into the result.
+        "rawfetch": ("libJit_fx2_rawfetch.so", "a3e4365aa56eb56e331b2824631492a1f2816b60313e9a96225be483f1d6813b")}
+# LOCAL fx2read_v6 dump (2026-12-03): v5 + one page ("wdflag", 0x19C4000) for the S-Ele Refresh watchdog's gate byte 0x19c45b8;
+# built with zig 0.13.0 (same toolchain rebuilt v5 8ad8e1ff byte for byte). Back to v5: copy helper_fx2/libJit_fx2_dump_v5.so over
+# libJit_fx2_dump.so and restore the hash 8ad8e1ff4a341ab2b8ce2118d0ad6a17076d72b3aaa8be33e025cf6159f48345. See FX2_Report/emu/prep/.
 # fx2read_v4 (fourth kit, ran on two FX2s 2026-11-26): check 97516ead..., dump f4cb345a...
 # fx2read_v3 (third kit, ran on the tester's FX2 2026-11-26): check 696c9be6..., dump 6a234dde...
 # fx2read_v2 (second kit, ran on the tester's FX2 2026-11-26): check 9dd469a2..., dump 1f51dc2a...
 # the first kit's read helper (fx2read_v1, 2026-11-25; ran on the first tester's FX2): check e3838945..., dump 5008ec3a...
-LEVELS = {"check": 101, "dump": 102}              # numbers outside the A7 IV runner's own levels: none of its level-specific code runs
+LEVELS = {"check": 101, "dump": 102, "sample": 103, "dumpmx": 104, "dumplm": 105, "osdprobe": 106, "osdmsg": 107, "osdbadge": 108, "cardprobe": 109, "cardread": 110, "cardwrite": 111, "rawscan": 112, "rawgrab": 113, "rawscanlater": 114, "rawfetch": 115}            # numbers outside the A7 IV runner's own levels: none of its level-specific code runs
 # THE WRITE STEPS. Each is one library built from the A7 IV helper's write code with this camera's tables (helper_fx2/build_fx2_write.sh).
 # They change the running camera's memory until a cold boot. They are run through fx2_apply.py, never by a launcher of the read-only kit,
 # and the libraries are not in the published kit unless it was published with --include-write.
@@ -110,6 +172,17 @@ WRITE_STEPS = {
     "G19": ("libJit_fx2_G19.so", "a17334c4c18519846b08f0ed27437eec93d4eb510b205022df052fdb20f487aa", "apply the encoder-side design ogfilesi57_fx2_v1: XAVC S-I 4K at 5760x3840 (24 + 1 sites, on top of K19: the A7 IV's ogfilesi57_v1)"),
     "G20": ("libJit_fx2_G20.so", "37f042b8302703a4d133748b71b0f0224fe9d6df53e02219a9c5045367be6899", "put back the XAVC S-I 4K step ogfilesi57_fx2_v1"),
     "N19": ("libJit_fx2_N19.so", "45a68ca583f6f60f05893f6652a1b7d9556870081c4ec127ed0051527f3e8aec", "apply the encoder-side design ogfile2560_hs_s_fx2_v1 (101 + 4 sites; the MP4 headers keep 3840x2160)"),
+    # LOCAL DIAGNOSTIC, re-registered from git stash@{0} as Q16/Q17 so it cannot be confused with the SD-boot loader stage
+    # that currently owns the name W16 (sdboot/libJit_fx2_W16.so). A 4-byte ram_words site at 0x507dac
+    # (08600060 -> 086000bf) turns the Thumb store at 0x507dae (str r0,[r0], r0 = 0) into a NOP, so the S-Ele Refresh
+    # watchdog no longer force-crashes after 11 stuck refreshes and the 2560 state can be dumped on MOVIE. Cold boot restores.
+    #
+    # BUILT AND VERIFIED 2026-12-03: both libraries were rebuilt from recovered/expected_words_wdogoff_fx2_v1.h with zig
+    # 0.13.0 (prep/venv_zig) and match these hashes byte for byte. Q16 33b6c37f... is 16232 bytes = the pin AND the library
+    # the 2026-11-26 camera run used (CT6_20261126T070352Z_fx2_W16: "site 0x00507dac: written and read back"). Q17 matches
+     # the W17 hash in stash@{0}. Provenance: FX2_Report/emu/prep/recovered/PROVENANCE.md.
+    "Q16": ("libJit_fx2_Q16.so", "33b6c37f06e27d1fbef960877eb838f2293feac0fe530f06bbf875970856cf55", "LOCAL DIAGNOSTIC: nop the 2560 refresh-watchdog crash at 0x507dae (lets L16 run without the force-exception, for a dump)"),
+    "Q17": ("libJit_fx2_Q17.so", "e14a222e2105055aea605f7831187a5e87e2124df1ff2c8e57eb5a30f3df4629", "LOCAL DIAGNOSTIC: put back the refresh-watchdog crash at 0x507dae"),
     # The rear-screen step (optional, on top of the open-gate state): the same level 16/17 code with the screen words. There is no C step: the
     # FX2's own De-Squeeze Display is kept (its ratios are part of S16).
     "S16": ("libJit_fx2_S16.so", "dd8bb759cef4dc8f9b3c63722d3c51036217bb67bda5967c88ca093d8b8f9df0", "apply the screen words lcd32dsq_fx2_v1 (the 3:2 rear screen filled with the whole picture, the focus-frame rectangles, and De-Squeeze Display ratios for a 3:2 picture: 18 words)"),
@@ -124,6 +197,58 @@ WRITE_STEPS = {
     # 1.95:1 (helper/expected_words_dsq15_fx2_v1.h). On top of S16 only (its stock bytes are S16's). Display only. Not run on any camera.
     "A16": ("libJit_fx2_A16.so", "cd6f420299a297aab6c2df3665e3b799946615a4220f42d5a4f04e87d1119886", "LOCAL: De-Squeeze Display 1.3x entry shows 2.25:1 for 1.5x anamorphic lenses (dsq15_fx2_v1, on top of S16)"),
     "A17": ("libJit_fx2_A17.so", "f190f3c211b501d1ea8291439d2092b254c5be7a4be8844450eaafe1e0ac4764", "LOCAL: put back S16's 1.3x shape (1.95:1)"),
+    # LOCAL 2026-12-04: the 1.6x preset (helper/expected_words_dsq16_fx2_v1.h), same two words as A16, d/n 12/5. Built with zig 0.13.0 and
+    # the pinned flags (the same build rebuilds A16/A17 byte for byte). Emulator prediction (FX2_Report/emu/stage3_dsq): rear 2.40, EVF 2.41.
+    "J16": ("libJit_fx2_J16.so", "1b2c4935c30c8b2e0df86ce51300d86af2e1d0ae9281fb9697fd14e5a5883339", "LOCAL: De-Squeeze Display 1.3x entry shows 2.40:1 for 1.6x anamorphic lenses (dsq16_fx2_v1, on top of S16)"),
+    "J17": ("libJit_fx2_J17.so", "dbeba3738edb0b525173b67af49c606f4495551bcccb8b19ae4059bb92da5bda", "LOCAL: put back S16's 1.3x shape (1.95:1) after J16"),
+    # LOCAL (2026-11-28, public repo commit 8564d97; folded into this branch 2026-12-04, libraries byte for byte): the viewfinder at 3:2.
+    # The 4:3 viewfinder letterboxes the open gate's squeezed 16:9 display picture, but it follows De-Squeeze Display: E16 makes the
+    # 1.3x entry 1.5:1 (helper/expected_words_dsq32_fx2_v1.h), so 1.3x shows the true 3:2 frame in the viewfinder and on the rear screen.
+    # On top of S16 only; the same two words as A16 and J16 (one of them at a time). Display only.
+    "E16": ("libJit_fx2_E16.so", "2358983cf12c11b6d3d25a06bc0f4e926a550453a05abdc2d6b15937b9ca18dc", "LOCAL: De-Squeeze Display 1.3x entry shows 3:2 (1.5:1), the true open-gate shape in the viewfinder (dsq32_fx2_v1, on top of S16)"),
+    "E17": ("libJit_fx2_E17.so", "45759dbcb7575166d322a5ac5d7361bd4bc747666baaa105ead402f0ba65c5ee", "LOCAL: put back S16's 1.3x shape (1.95:1) after E16"),
+    # LOCAL 2026-12-06: ARRI LogC4 in place of S-Log3 (FX2_Report/emu/logc4: design logc4_fx2_v1, readcheck.c levels 16/17, emu_step.py 19/19).
+    # 2026-12-10 (LOCAL, FX2_Report/emu/og69/fastlc4): R16/R17 rebuilt LINE-BATCHED (-DLINE_BATCH, src/line_batch.inc): same sites, guards and
+    # passes, one write per 64-byte line: ~227 transfers instead of ~5,400 (camera: ~11 s -> ~0.5 s). emu_fastlc4.py 36/36. Slow pins: c6a23c7b / bf72ae04.
+    "R16": ("libJit_fx2_R16.so", "907217bdb8d20736fee83567962b47b914c08336959d92a8337b830aeb264dd3", "LOCAL: ARRI LogC4 in place of S-Log3 (logc4_fx2_v1: the 7 S-Log3 gamma records, 903 output words in coprocessor RAM; set Picture Profile gamma S-Log3)"),
+    "R17": ("libJit_fx2_R17.so", "9de8f3ace256b8c3204df969a57ccd5ea07ec1f7ab20a86688f2d779f405e946", "LOCAL: put back the S-Log3 gamma records after R16"),
+    # LOCAL 2026-12-07: ARRI Wide Gamut 4 in place of S-Gamut3.Cine (FX2_Report/emu/awg4: design awg4_fx2_v1 = table A of the backup block
+    # 0x02a4000d, 39 words at 0x163FBCC; readcheck.c levels 16/17, step/emu_awg4_step.py 19/19; stock bytes = the firmware defaults = this
+    # FX2's live block, dumplm 2026-12-07). Table A is in a BACKUP block: if the camera saves it to flash, a power-off does NOT undo C16; C17 does.
+    "C16": ("libJit_fx2_C16.so", "7a8ef7d1684f7b481cf634e115dbd6dd0873b37eccba305653faa8f1adf4473f", "LOCAL: ARRI Wide Gamut 4 in place of S-Gamut3.Cine (awg4_fx2_v1: the 13 white-balance matrices of table A, 39 words in coprocessor RAM; set the gamut to S-Gamut3.Cine)"),
+    "C17": ("libJit_fx2_C17.so", "c09a812edb5adb610a8730d0f02bd6715471891b9103a11ca472ad1f028949b4", "LOCAL: put back the S-Gamut3.Cine matrices after C16"),
+    # LOCAL 2026-12-10 (FX2_Report/emu/red): RED Log3G10 (v3) in place of S-Log3 (O16/O17, design log3g10_fx2_v1: the same 903 words of the 7
+    # S-Log3 records as R16, line-batched; check_red_design.py 13/13, step/emu_red_steps.py) and REDWideGamutRGB in place of S-Gamut3.Cine
+    # (O18/O19, design rwg_fx2_v1: the same 39 words of table A as C16; step/emu_red_gamut.py). Each refuses the other look's bytes (R16/C16),
+    # so LogC4/AWG4 must be put back (R17 C17) before O16 O18, and the other way round. Like C16, O18 outlives a power-off; O19 undoes it.
+    "O16": ("libJit_fx2_O16.so", "7e51ff0fd08c7cf6409502ee48474be2941af79ab2d8e1b18d0065577109dc2c", "LOCAL: RED Log3G10 in place of S-Log3 (log3g10_fx2_v1: the 7 S-Log3 gamma records, 903 words in coprocessor RAM, line-batched; R16 must not be on)"),
+    "O17": ("libJit_fx2_O17.so", "5e0d1e6a1ff5cba6eebf95ee29e1410ca0d34a1de5ae622cdef2e80e1983f581", "LOCAL: put back the S-Log3 gamma records after O16"),
+    "O18": ("libJit_fx2_O18.so", "910da013eaba9be7e7a526f9d9ca0804b8a9876dc4c741fe191e00b4dc4de3a6", "LOCAL: REDWideGamutRGB in place of S-Gamut3.Cine (rwg_fx2_v1: the 13 white-balance matrices of table A, 39 words; C16 must not be on)"),
+    "O19": ("libJit_fx2_O19.so", "6278620fc2a8fe469a665b3e1398394a32fe46eb70c35323fb7e231b7a4cb9a6", "LOCAL: put back the S-Gamut3.Cine matrices after O18"),
+    # 2026-12-07 (LOCAL, FX2_Report/emu/og69): the public kit's 6.9K coprocessor steps C5/C6/C16/C17, byte for byte, renamed M5/M6/M16/M17
+    # because this kit's C16/C17 are the AWG4 steps. 6912x2880 (2.4:1), NOT YET RUN ON AN FX2. emu: og69/step/emu_og69_steps.py (live stock dump).
+    "M5": ("libJit_fx2_M5.so", "28733f8fb91126dcb883716937c8b999c559783868e29c1cdde732dfcddbb4dc", "LOCAL (public C5): apply the sensor-side design ogan7008_fx2_v1 for 6.9K (mode 0x8c0, NTSC: every sensor column, rows reduced 1.6 times)"),
+    "M6": ("libJit_fx2_M6.so", "2f8f2ae334d64d797a9147a2dde05be726f63f2726a395a8ffff0cd412edf279", "LOCAL (public C6): put back the sensor-side design ogan7008_fx2_v1"),
+    "M16": ("libJit_fx2_M16.so", "fe779455fd04cfda545f09c02c40881aeac6038ee5449ca006fd9941daca1645", "LOCAL (public C16): apply the output side ogan69cp_fx2_v1 for 6.9K (four scaler units, the output size 6912x2880)"),
+    "M17": ("libJit_fx2_M17.so", "5d8aa485dca267bc510b18e364424988ac05af3dc2cb6571060315e926b67e0a", "LOCAL (public C17): put back the output side ogan69cp_fx2_v1"),
+    # 2026-12-07 (LOCAL, FX2_Report/emu/og69/colour): the menu forms of R16/C16. LogC4 on the S-Log2 records (row 28) and AWG4 on table B
+    # (S-Gamut3), so the Picture Profile menu switches: Gamma S-Log2 = LogC4, S-Log3 = stock; Color Mode S-Gamut3 = AWG4, S-Gamut3.Cine = stock.
+    # readcheck.c levels 16/17; emu_colour_steps.py + emu_gamma_row28.py ALL PASS. NOT RUN ON A CAMERA. Apply C16 (if used) BEFORE G16.
+    "I16": ("libJit_fx2_I16.so", "77c7d1a01f7674eac3621ada830e4539b2ce9feedc93b7796f91fa73b90a5359", "LOCAL: ARRI LogC4 in place of S-Log2 (logc4slog2_fx2_v1: the 7 S-Log2 gamma records, 903 words; set Picture Profile gamma S-Log2; S-Log3 stays stock)"),
+    "I17": ("libJit_fx2_I17.so", "22e65c2fff595d6d51ad0be1993eaf33b276a23f47dba20541e28731c48ddd77", "LOCAL: put back the S-Log2 gamma records after I16"),
+    "G16": ("libJit_fx2_G16.so", "0704a57dc2fe9b44432d72fe1afd50bdbda21c61d19e14b368ddc2e331e80fbd", "LOCAL: ARRI Wide Gamut 4 in place of S-Gamut3 (awg4b_fx2_v1: table B, 39 words; set Color Mode S-Gamut3; S-Gamut3.Cine stays stock)"),
+    "G17": ("libJit_fx2_G17.so", "228c43bc8a4e966b1d45e462797300ca4504d4c080b6cdf45a6f75e1a72e3c88", "LOCAL: put back the S-Gamut3 matrices after G16"),
+    # 2026-12-07 (LOCAL, FX2_Report/emu/og69/surprise): the 6.9K viewfinder at its true shape. og69 records the whole 3:2 sensor with rows
+    # reduced 1.6 times, so with a 1.6x anamorphic lens the picture is 2.4:1; S16 leaves De-Squeeze 2.0x at 3:1. dsq24_fx2_v1 sets the code-5
+    # pair to d 12 / n 5 (same mechanism as E16 for 1.3x). On top of S16. Display only. emu_dsq24_shape.py + emu_b16_step.py ALL PASS.
+    "B16": ("libJit_fx2_B16.so", "b79b0b44b682924656a1e831043ae786e9f0e487998816b1947a77dc7fa24001", "LOCAL: De-Squeeze Display 2.0x shows 2.4:1, the true shape of 6.9K with a 1.6x anamorphic lens (dsq24_fx2_v1, on top of S16)"),
+    "B17": ("libJit_fx2_B17.so", "dfe6d7aa236123d5d2f1b21239da0966dcd499230a1a45642660c5f3ff418cac", "LOCAL: put back S16's 2.0x shape (3:1) after B16"),
+    # 2026-12-09 (LOCAL, FX2_Report/emu/og69/hdmi): HDMI at the true 3:2 with De-Squeeze Display 1.3x. The HDMI fit test (0x1fa0c0) scales the
+    # 1.3x shape by the double at 0x1fa310 (1.3), so with E16 the HDMI picture is 1920x1280 and spills off; dsqh16_fx2_v1 sets that double
+    # to 1.0 (two 4-byte words), so 1080p shows 1624x1080 and 2160p 3240x2160, centred. Rear screen and viewfinder unchanged. Guards: E16
+    # applied and the 1.5 double stock. Put back with H17 BEFORE E17. emu_hdmi_fit.py 11/11 + emu_h16_step.py 19/19. NOT RUN ON A CAMERA.
+    "H16": ("libJit_fx2_H16.so", "075f20c9b1d6c18ae735323d3a424dfe726364473344400bd0306d15161bc214", "LOCAL: HDMI shows the true 3:2 at De-Squeeze Display 1.3x (dsqh16_fx2_v1: the 1.3 factor of the HDMI fit test set to 1.0; on top of E16)"),
+    "H17": ("libJit_fx2_H17.so", "977bcf7dabddcbe23df3051ce6587b91520b10181b94e6b698fb0f484c596ff0", "LOCAL: put back the HDMI 1.3 factor after H16 (run BEFORE E17)"),
     # Pull request 18 of the public repo (a contributor's, merged 2026-11-29; folded into the map the same day, libraries and headers byte for byte):
     # Open gate beyond 5.7K on a PAL FX2 (mode 0x880, XAVC S 4K 25p), og_beyond57k/README.md. Each size: sensor records (5/6), the output
     # words (16/17: output size and, from 6144x4096 up, the three key-0x5f2 output units enlarged), the encoder (19/20). PAL only.
@@ -170,15 +295,15 @@ WRITE_STEPS = {
     "U38": ("libJit_fx2_U38.so", "38c82cf261bd55cf7ba2f5da2f0e707f1de758fd5cd768b54c4c0d927ae9affb", "put back the De-Squeeze Display menu dsqmenu_fx2_v1"),
 }
 # --- loader steps: begin (helper_fx2/sdboot/update_runner.py writes this block)
-# The start-up loader, build fx2boot_v1 ("sdboot": helper_fx2/sdboot/, modding/FX2_SDBOOT.md). W1..W22 bring its files to the camera's RAM disk
+# The start-up loader, build fx2boot_v1 ("sdboot": helper_fx2/sdboot/, modding/FX2_SDBOOT.md). W1..W29, W80..W98 bring its files to the camera's RAM disk
 # (/tmp_wbshd, nothing on flash), W50..W53 choose what its helper applies (RAM copy), W30 runs the helper once from RAM, W42 reads its status;
 # W40 INSTALLS it on flash (/etc/fx2boot and /etc/ld.so.preload) and W41 removes it. A step in LOADER_FLASH can write the camera's flash:
 # it needs --writes-flash besides --writes-memory. A battery change does not undo a flash step; W41 does.
 LOADER_STEPS = {
-    "W1": ("sdboot/libJit_fx2_W1.so", "4d65b00b6117a16a5d26751c075cb19cf04aa7c5c8ec94722d18a00fe9ecf178", "RAM only: bring fx2boot.sh (16808 bytes) of the start-up loader to the camera's RAM disk"),
+    "W1": ("sdboot/libJit_fx2_W1.so", "dce25e5ac0285bc3b00efe86ee9e516d3dcd090ff5e616211cb531ca06d0950b", "RAM only: bring fx2boot.sh (51812 bytes) of the start-up loader to the camera's RAM disk"),
     "W2": ("sdboot/libJit_fx2_W2.so", "138156e2e1e661b36dda094372a5f21896ccf109162b728bd63c77444cc5dc62", "RAM only: bring fx2boot_coldboot.sh (3003 bytes) of the start-up loader to the camera's RAM disk"),
     "W3": ("sdboot/libJit_fx2_W3.so", "ba27c1a5b46c492a40d45d17a11f122d4ffa91b148c7eb8b0ee4656c5fe80de3", "RAM only: bring fx2cp.so (6136 bytes) of the start-up loader to the camera's RAM disk"),
-    "W4": ("sdboot/libJit_fx2_W4.so", "1723df81124be226acceffd830cc87c0b2374281911a038acdb16777f6f0d51f", "RAM only: bring fx2hook.so (8040 bytes) of the start-up loader to the camera's RAM disk"),
+    "W4": ("sdboot/libJit_fx2_W4.so", "1e8a46a281f5a1a1ee78a904b168058b910cf47ffc41300bd3b9372de6020e68", "RAM only: bring fx2hook.so (10016 bytes) of the start-up loader to the camera's RAM disk"),
     "W5": ("sdboot/libJit_fx2_W5.so", "8eee39d8817caa997337e6576dd29a924786cc52c33742cb54fd80d559df419a", "RAM only: bring libJit_fx2_X21.so (65072 bytes, piece 1 of 2) of the start-up loader to the camera's RAM disk"),
     "W6": ("sdboot/libJit_fx2_W6.so", "eb62436275afc70418490fb76fa4a54c64e661552e7522246c4780cfc8f719d2", "RAM only: bring libJit_fx2_X21.so (65072 bytes, piece 2 of 2) of the start-up loader to the camera's RAM disk"),
     "W7": ("sdboot/libJit_fx2_W7.so", "9b313c1d6cf64f705d6dbaa981a1642aa93cee65bd67020c17febd2981ca2696", "RAM only: bring libJit_fx2_X18.so (26864 bytes) of the start-up loader to the camera's RAM disk"),
@@ -195,35 +320,71 @@ LOADER_STEPS = {
     "W18": ("sdboot/libJit_fx2_W18.so", "257fe59a42606015331657694ee2f7764c303071f6b7dfb312f21093f0fba182", "RAM only: bring libJit_fx2_K5.so (31680 bytes) of the start-up loader to the camera's RAM disk"),
     "W19": ("sdboot/libJit_fx2_W19.so", "094a583ada00ae378c0de9bbeba55187294f6bd6a61ab276ce97212bf9f2bf91", "RAM only: bring libJit_fx2_J5.so (31680 bytes) of the start-up loader to the camera's RAM disk"),
     "W20": ("sdboot/libJit_fx2_W20.so", "a15a2e773d326241efb9458cc8f9c0270f50d410237ee52b694c4bd2cf7ec196", "RAM only: bring libJit_fx2_K16.so (16824 bytes) of the start-up loader to the camera's RAM disk"),
-    "W21": ("sdboot/libJit_fx2_W21.so", "64c57d0fba92fe22d0e21753daeefd64c5a4bfe5eb35c04e11b863036b47e9f1", "RAM only: bring libJit_fx2_U37.so (35400 bytes) of the start-up loader to the camera's RAM disk"),
+    "W21": ("sdboot/libJit_fx2_W21.so", "83706d04e044fcafeb59f7a2d1bfa56b8b5cf125c885061fdf27a1f71c853b09", "RAM only: bring libJit_fx2_U37.so (36024 bytes) of the start-up loader to the camera's RAM disk"),
     "W22": ("sdboot/libJit_fx2_W22.so", "51158436c5a2beb01ed18fbb1a53a0fad78da66f3e3f5ef72c374ca770849981", "RAM only: bring libJit_fx2_E16.so (16472 bytes) of the start-up loader to the camera's RAM disk"),
-    "W30": ("sdboot/libJit_fx2_W30.so", "df85c8f5e16fa986892caf089d364194d8bdc3b7db4fdeed2c66369561f9a5b6", "RAM only: start the start-up loader's helper once, now, from the RAM copy (the chosen plan); no flash is written"),
-    "W40": ("sdboot/libJit_fx2_W40.so", "2900334af8735ee2c2a6912897f49a69fa1ede31aa63397d8dd9549f810743dd", "FLASH: install the start-up loader (copies its checked files to /etc/fx2boot and writes /etc/ld.so.preload)"),
+    "W23": ("sdboot/libJit_fx2_W23.so", "67532ba6fa58959564128b065fae33cd043bd0332bab82c80f7f9067d1826587", "RAM only: bring libJit_fx2_R16.so (29704 bytes) of the start-up loader to the camera's RAM disk"),
+    "W24": ("sdboot/libJit_fx2_W24.so", "0ecbf34dfb97eb450eae198fc5d5af51ed9e1d37262a80a6245b1d706f9e9814", "RAM only: bring libJit_fx2_C16.so (16984 bytes) of the start-up loader to the camera's RAM disk"),
+    "W25": ("sdboot/libJit_fx2_W25.so", "6cc5caae967d54a4b048fe2c3a451b41b77dcee954d2b1781800c8d9f032d306", "RAM only: bring libJit_fx2_X24.so (36912 bytes) of the start-up loader to the camera's RAM disk"),
+    "W26": ("sdboot/libJit_fx2_W26.so", "e658ac3d1a18629c7de7b11ea1bcd1fd8e1fe7aeb96b9c1d949ccd5f1073a05c", "RAM only: bring libJit_fx2_X25.so (36920 bytes) of the start-up loader to the camera's RAM disk"),
+    "W27": ("sdboot/libJit_fx2_W27.so", "88841db8cd9fe70e4ab9920121889f40d86787065440446fe54ee2e82bc106b7", "RAM only: bring libJit_fx2_X26.so (9744 bytes) of the start-up loader to the camera's RAM disk"),
+    "W28": ("sdboot/libJit_fx2_W28.so", "bb0980a4a90dd425be5206eb9684e122ee9cc7c8f0cead94e2c7a6039a9971da", "RAM only: bring libJit_fx2_M5.so (31680 bytes) of the start-up loader to the camera's RAM disk"),
+    "W29": ("sdboot/libJit_fx2_W29.so", "3a33a0654bbc61a7c501e6225c11807b9e37cc4d47cf984eb187c65dbcad235a", "RAM only: bring libJit_fx2_M16.so (16840 bytes) of the start-up loader to the camera's RAM disk"),
+    "W80": ("sdboot/libJit_fx2_W80.so", "02b34dd8affc11d61021bea734394abbae6d240d323d28e7316c519de4d0ecf5", "RAM only: bring libJit_fx2_I16.so (28056 bytes) of the start-up loader to the camera's RAM disk"),
+    "W81": ("sdboot/libJit_fx2_W81.so", "1eb447a191f19033ceb7f054d755cdc300fc000f1ecc603faeb33b08e7e5731e", "RAM only: bring libJit_fx2_G16.so (16984 bytes) of the start-up loader to the camera's RAM disk"),
+    "W82": ("sdboot/libJit_fx2_W82.so", "c47d93263141d8c58657424b1ecc7adb25fb9ba8976b1d29e7f18b1b38b57234", "RAM only: bring libJit_fx2_B16.so (16472 bytes) of the start-up loader to the camera's RAM disk"),
+    "W83": ("sdboot/libJit_fx2_W83.so", "e7bee3e55e4961a035e242962498ca6bbb4f99a37956fd7e9d33a8e56eec8f75", "RAM only: bring libJit_fx2_X27.so (44560 bytes) of the start-up loader to the camera's RAM disk"),
+    "W84": ("sdboot/libJit_fx2_W84.so", "bfe75024f1de8ed7f6c1bd650925c041f688887ec0a29cdd99b72ad76bb657f9", "RAM only: bring libJit_fx2_X28.so (29320 bytes) of the start-up loader to the camera's RAM disk"),
+    "W85": ("sdboot/libJit_fx2_W85.so", "63d918fb690b16ba970f9d25d52885a810e438a7e4698a085303fc4ca4d97468", "RAM only: bring libJit_fx2_R17.so (29704 bytes) of the start-up loader to the camera's RAM disk"),
+    "W86": ("sdboot/libJit_fx2_W86.so", "13b35c5ecd2fa82a7696dc710dcd15c469e30ea6e1d465324093f10b7da78c0c", "RAM only: bring libJit_fx2_C17.so (17000 bytes) of the start-up loader to the camera's RAM disk"),
+    "W87": ("sdboot/libJit_fx2_W87.so", "eece4f9197e724fea6edb82acd1c914a769a74c21bfeb24dbc6ba396a49bbbfd", "RAM only: bring libJit_fx2_X29.so (37168 bytes) of the start-up loader to the camera's RAM disk"),
+    "W88": ("sdboot/libJit_fx2_W88.so", "d0d73dd092f5300b00eab50fa3fec40cc1ae6d464fe05ec95a5e81e37ff13a04", "RAM only: bring libJit_fx2_X30.so (36088 bytes) of the start-up loader to the camera's RAM disk"),
+    "W89": ("sdboot/libJit_fx2_W89.so", "7fa3c47b116b78fbd58205318331aa87991a43b17c2f263bd7311b6dee4d2b8c", "RAM only: bring libJit_fx2_X31.so (32128 bytes) of the start-up loader to the camera's RAM disk"),
+    "W90": ("sdboot/libJit_fx2_W90.so", "23b877537597b4a6b5b4aabcdb77f1b04f54a6218c7c47c3d800ff1753bcfc5c", "RAM only: bring libJit_fx2_E17.so (16472 bytes) of the start-up loader to the camera's RAM disk"),
+    "W91": ("sdboot/libJit_fx2_W91.so", "a9bd05e8aeaccbed17b0b207ce9e994a717a624f6438e395ebb09773f9f7590e", "RAM only: bring libJit_fx2_S17.so (17368 bytes) of the start-up loader to the camera's RAM disk"),
+    "W92": ("sdboot/libJit_fx2_W92.so", "43f8680c7888bef0f5234232504d75924c700072b0719b56f14777932e88c9db", "RAM only: bring libJit_fx2_K17.so (16840 bytes) of the start-up loader to the camera's RAM disk"),
+    "W93": ("sdboot/libJit_fx2_W93.so", "5fd9f8f43716f8e82370bc8d7feffd749ae3837d89791835cc1d0ada81ddb4e3", "RAM only: bring libJit_fx2_K6.so (31696 bytes) of the start-up loader to the camera's RAM disk"),
+    "W94": ("sdboot/libJit_fx2_W94.so", "d0e02dcefc629ead9bc9003145fa789f36299100c8211b86c26b8a9085d568fa", "RAM only: bring libJit_fx2_L14.so (19832 bytes) of the start-up loader to the camera's RAM disk"),
+    "W95": ("sdboot/libJit_fx2_W95.so", "47d85728b31c492bc31bb40a170e58bff75b0e516e2f61400a454d0217ef60f7", "RAM only: bring libJit_fx2_O16.so (29704 bytes) of the start-up loader to the camera's RAM disk"),
+    "W96": ("sdboot/libJit_fx2_W96.so", "70410f54b0b811e0e7a2ab92a8a30839ce6c4ee845f71ff3e9227f8d2437604f", "RAM only: bring libJit_fx2_O17.so (29704 bytes) of the start-up loader to the camera's RAM disk"),
+    "W97": ("sdboot/libJit_fx2_W97.so", "a934a779fab1174c8fb4167db3a0ddebc1eca5b03a84cbb4ab021e06ba28207f", "RAM only: bring libJit_fx2_O18.so (16984 bytes) of the start-up loader to the camera's RAM disk"),
+    "W98": ("sdboot/libJit_fx2_W98.so", "80b8b8f2af31d29c34a370a65c272d19f92e4429e6580951b7442bfa8dac463a", "RAM only: bring libJit_fx2_O19.so (17000 bytes) of the start-up loader to the camera's RAM disk"),
+    "W30": ("sdboot/libJit_fx2_W30.so", "904526e599ea253bbbe96bdd3323f68f0e67529819b5f7508145b3ef4b95b44c", "RAM only: start the start-up loader's helper once, now, from the RAM copy (the chosen plan); no flash is written"),
+    "W40": ("sdboot/libJit_fx2_W40.so", "f12120191cb0074061568b287a47aa971eb855b4ae73be13f43603291865a572", "FLASH: install the start-up loader (copies its checked files to /etc/fx2boot and writes /etc/ld.so.preload)"),
     "W41": ("sdboot/libJit_fx2_W41.so", "dad0fb886afa0389ae0ec5476708cf352e406a9c961af8234d7e379350d3f35e", "FLASH: uninstall the start-up loader (removes /etc/ld.so.preload first, then /etc/fx2boot and earlier research builds' files)"),
-    "W42": ("sdboot/libJit_fx2_W42.so", "492f436e2ae961cecbb19c7f9826f34e9a8b8774a40094d8e2ec60febce66373", "read-only: status of the start-up loader (what is installed, the plan, the helper's last report)"),
-    "W50": ("sdboot/libJit_fx2_W50.so", "dd1ed4f20a49f3bd5035f41b480ec39008699b2c73807796de72f908e99b3124", "RAM only: choose the helper's plan: check (read-only: reads the coprocessor and encoder sites from outside the camera application)"),
-    "W51": ("sdboot/libJit_fx2_W51.so", "2d785bae4811e7940a404dd1a8db2dc590546022bb7cfc28b8bc4cf8b6315ab8", "RAM only: choose the helper's plan: og2560 (the 3840x2560 open gate, 23.98p/24p: L13 H5 L16 X19 S16)"),
-    "W52": ("sdboot/libJit_fx2_W52.so", "957be0d247437ec04dcfbb1bf018294db10f5c83858a5d51083b63ad6f616d7e", "RAM only: choose the helper's plan: og2560pal (the 3840x2560 open gate on a PAL-set camera, 25p: L13 P5 L16 X19 S16)"),
-    "W53": ("sdboot/libJit_fx2_W53.so", "37e269b0890caeb288ddde4645062187862f8b4d47e600eea3d974309e884b1d", "RAM only: choose the helper's plan: squeeze (the squeezed open gate: X20 L13 L5 S16)"),
-    "W54": ("sdboot/libJit_fx2_W54.so", "813d4bcf6c2b05b198837b8a709d714c88a4e4433bc59547f146a1dad87ebc28", "RAM only: choose the helper's plan: og57 (5.7K, 5760x3840 at 300 Mbps on the 100M+ settings, 23.98p/24p: L13 K5 K16 X22 S16)"),
-    "W55": ("sdboot/libJit_fx2_W55.so", "08ff2783b2367ffc5a59ab4ffea230a546e401fe7d34c792cc9a7289ec257577", "RAM only: choose the helper's plan: og57pal (5.7K on a PAL-set camera, 25p: L13 J5 K16 X22 S16)"),
+    "W42": ("sdboot/libJit_fx2_W42.so", "4a3f3da64dc0f3ec45aaa2367e08a48e953a9b7d8d06c2d5c4d916233a93b0ab", "read-only: status of the start-up loader (what is installed, the plan, the helper's last report)"),
+    "W50": ("sdboot/libJit_fx2_W50.so", "5b58fe9bf289e954042892d335ffe3e5efe68d66f89318a14667218aa323d94d", "RAM only: choose the helper's plan: check (read-only: reads the coprocessor and encoder sites from outside the camera application)"),
+    "W51": ("sdboot/libJit_fx2_W51.so", "8064ed07616364f4c784d110ba337cd13b2b99d3136adf12a9a6a77eda49f921", "RAM only: choose the helper's plan: og2560 (the 3840x2560 open gate, 23.98p/24p: L13 H5 L16 X19 S16)"),
+    "W52": ("sdboot/libJit_fx2_W52.so", "ebd05d6ab3957db1c9b550430395f4bfa9bf23ab81e18b3777eccabee045071f", "RAM only: choose the helper's plan: og2560pal (the 3840x2560 open gate on a PAL-set camera, 25p: L13 P5 L16 X19 S16)"),
+    "W53": ("sdboot/libJit_fx2_W53.so", "51d188561e9967494293c6cd1457b1d0869e0187eba0c617c4b37d46347ed2a4", "RAM only: choose the helper's plan: squeeze (the squeezed open gate: X20 L13 L5 S16)"),
+    "W54": ("sdboot/libJit_fx2_W54.so", "e00950f475cf04d93e6d8aa819adc5e22c5c8f44e7b7fb77c087f66e0d9a801e", "RAM only: choose the helper's plan: og57 (5.7K, 5760x3840 at 300 Mbps on the 100M+ settings, 23.98p/24p: L13 K5 K16 X22 S16)"),
+    "W55": ("sdboot/libJit_fx2_W55.so", "6d6d1bb8475860f3070b2f578a2dbf157878466edd2feda291e2735321753a2e", "RAM only: choose the helper's plan: og57pal (5.7K on a PAL-set camera, 25p: L13 J5 K16 X22 S16)"),
     "W58": ("sdboot/libJit_fx2_W58.so", "abb19338a45e1e5740ec64b1fa648df996482d18edab94ab3c11997bec7b73cd", "FLASH (one empty file): switch the start-up hook off (/etc/fx2boot/off)"),
     "W59": ("sdboot/libJit_fx2_W59.so", "f415a8467fe6f53bfeceef380844f27e3808f60a38f58ddbfe86261afcb446e3", "FLASH: switch the start-up hook on again (removes /etc/fx2boot/off)"),
-    "W60": ("sdboot/libJit_fx2_W60.so", "3ec62778b0b52255919919c2683e5fd79664ea738fe112e94036e549b6470b9a", "RAM only: choose the helper's plan: og2560dsq (og2560 + the De-Squeeze Display menu dsqmenu_fx2_v1: L13 H5 L16 X19 S16 U37)"),
-    "W61": ("sdboot/libJit_fx2_W61.so", "3bfda19ae9a3a4c619048fd582cb32061e643c8a08ce4e76183b2a664c519b26", "RAM only: choose the helper's plan: og2560paldsq (og2560pal + the De-Squeeze Display menu: L13 P5 L16 X19 S16 U37)"),
-    "W62": ("sdboot/libJit_fx2_W62.so", "b612aee45feb807dd730ab32f450cf43c5f3b9ca277a2a7501e97fa0383acbc8", "RAM only: choose the helper's plan: og57dsq (og57 + the De-Squeeze Display menu: L13 K5 K16 X22 S16 U37)"),
-    "W63": ("sdboot/libJit_fx2_W63.so", "566006137051beb933f162ce123807438c82fb7c6f2d5110a45bc90d6ca349b5", "RAM only: choose the helper's plan: og57paldsq (og57pal + the De-Squeeze Display menu: L13 J5 K16 X22 S16 U37)"),
-    "W64": ("sdboot/libJit_fx2_W64.so", "24cd6db9e77f7f0f2c067bfa9f6e8b1b3cf7c5d0cbee0e1ac5ec17024724e8e6", "RAM only: choose the helper's plan: og57evf (og57 + the viewfinder at 3:2 through De-Squeeze Display 1.3x, E16: L13 K5 K16 X22 S16 E16)"),
-    "W65": ("sdboot/libJit_fx2_W65.so", "22c3e0109d57dabb2d25734cde759ff9b59701d003db6d81b77fef54785f9c7e", "RAM only: choose the helper's plan: og57palevf (og57pal + the viewfinder at 3:2, E16: L13 J5 K16 X22 S16 E16)"),
+    "W60": ("sdboot/libJit_fx2_W60.so", "b69d86ea98944544b1c2ed7a8449fae4ba100cf08324fa47771e2cfeff254400", "RAM only: choose the helper's plan: og2560dsq (og2560 + the De-Squeeze Display menu dsqmenu_fx2_v1: L13 H5 L16 X19 S16 U37)"),
+    "W61": ("sdboot/libJit_fx2_W61.so", "c14e2bcb31dcd0cb6791b25c8a2ac3d093755ff58d31ff014c65c34d38d111a2", "RAM only: choose the helper's plan: og2560paldsq (og2560pal + the De-Squeeze Display menu: L13 P5 L16 X19 S16 U37)"),
+    "W62": ("sdboot/libJit_fx2_W62.so", "c6dbe336fd2f55998a41c3a8cfcbd454139721f02ce11a14129eb854c5281c31", "RAM only: choose the helper's plan: og57dsq (og57 + the De-Squeeze Display menu: L13 K5 K16 X22 S16 U37)"),
+    "W63": ("sdboot/libJit_fx2_W63.so", "6dbbc16d5dc7094a80a82fca1bae8d935d407a3ba12d4fd8206a67058e4d4793", "RAM only: choose the helper's plan: og57paldsq (og57pal + the De-Squeeze Display menu: L13 J5 K16 X22 S16 U37)"),
+    "W64": ("sdboot/libJit_fx2_W64.so", "ae15e891d59007b38d32b8c3b2213127d609f38673c4b44bff0f4718f2158acf", "RAM only: choose the helper's plan: og57evf (og57 + the viewfinder at 3:2 through De-Squeeze Display 1.3x, E16: L13 K5 K16 X22 S16 E16)"),
+    "W65": ("sdboot/libJit_fx2_W65.so", "93d81e72b5d21df0acb573bcf709a60d2a39c95242ff58ab3cdeb7e0df682e48", "RAM only: choose the helper's plan: og57palevf (og57pal + the viewfinder at 3:2, E16: L13 J5 K16 X22 S16 E16)"),
+    "W66": ("sdboot/libJit_fx2_W66.so", "9fbab7e77cc9956b5fcfc91800bc2a2325f99e0c6c09638aa320b962fba6e797", "RAM only: choose the helper's plan: og57evflogc4 (og57evf + ARRI LogC4 in place of S-Log3, R16: L13 K5 K16 X22 S16 E16 R16)"),
+    "W67": ("sdboot/libJit_fx2_W67.so", "09c86dd547dbce1efa99cf30cc36f622a06ec2440645daaaf889c9dd6e318c4e", "RAM only: choose the helper's plan: og57evflc4awg4 (og57evflogc4 + ARRI Wide Gamut 4 in place of S-Gamut3.Cine, C16: L13 K5 K16 X22 S16 E16 R16 C16)"),
+    "W68": ("sdboot/libJit_fx2_W68.so", "66dfc024a03344283e84764b92f745ec363419ac63c7617fcc8ca04c9b29a7a8", "RAM only: choose the helper's plan: og69 (6.9K, 6912x2880 2.4:1 for 1.6x anamorphic lenses, 23.98p/24p; NOT YET RUN ON AN FX2: -X23 L13 M5 M16 X24 S16 B16)"),
+    "W69": ("sdboot/libJit_fx2_W69.so", "921b2d10e005fc876c2672876e20e8f88b1312692ea0fe30fddf6bc43035315f", "RAM only: choose the helper's plan: og69lc4awg4 (og69 + ARRI LogC4 + AWG4, R16 C16: -X23 L13 M5 M16 X24 S16 B16 R16 C16)"),
+    "W70": ("sdboot/libJit_fx2_W70.so", "b015e7e9fd6c2eb9f4787e398e351fc1d702ab00896ea148307a7001edd27b0e", "RAM only: choose the helper's plan: menu (Sony's De-Squeeze Display picks at power-on: 2.0x = og69 6.9K, Off / 1.3x = og57evf 5.7K)"),
+    "W71": ("sdboot/libJit_fx2_W71.so", "8fe88415d3e23220becda8e4b68db1a383c8ee0414feda00783fbf9e80a2b78c", "RAM only: choose the helper's plan: menulc4awg4 (as menu, with ARRI LogC4 + AWG4 on both: 2.0x = og69lc4awg4, Off / 1.3x = og57evflc4awg4)"),
+    "W72": ("sdboot/libJit_fx2_W72.so", "f844e9051dd586bccb793790ce256d0087eb830b60f7b63a27d2352133e4e0f8", "RAM only: choose the helper's plan: menuall (De-Squeeze picks 2.0x = 6.9K / Off, 1.3x = 5.7K; Picture Profile picks the look: S-Log2 = LogC4, S-Gamut3 = AWG4, S-Log3 / S-Gamut3.Cine = stock; I16 G16)"),
+    "W73": ("sdboot/libJit_fx2_W73.so", "9f62e19bbc8ea21e07694f3a6d01c8a987e1867f7e10fc9d0060f4d02f0a5f16", "RAM only: choose the helper's plan: og57lc4probe (og57evflc4awg4 with the read-only card check X29 first, then the mode probe X28: 30 s of the STILL/MOVIE words and a mode badge on the screen; X29, L13 K5 K16 X22 S16 E16 R16 C16, X28)"),
+    "W74": ("sdboot/libJit_fx2_W74.so", "fdce97fec6b32e9e41fe856eb8699202f4aa68f8e2c2eb667155e5f74fc99e00", "RAM only: choose the helper's plan: cardsel (FX2BOOT/SETTINGS.TXT on the card picks at power-on, read by X29: gate=57k|off, log=logc4|slog3, gamut=awg4|sgamut3cine, probe=keys|off (keys: the button probe X30 after the plan, 74 s), trigger=power|keys (keys: nothing at power-on; hold C1 2 s in STILL = open gate, C2 = colour, C3 = RED Log3G10 + REDWideGamutRGB, hold again = back to stock; key watcher X31); no file = og57evflc4awg4; anything not understood = stock: L13 K5 K16 X22 S16 E16 + R16|R17 + C16|C17)"),
+    "W75": ("sdboot/libJit_fx2_W75.so", "6f69cde081a7cf9aa74b404e220954747759176b638a305c95da8eb4329db91e", "RAM only: choose the helper's plan: keysdsq (cardsel's trigger=keys baked in, no card / no SETTINGS.TXT: 5.7K open gate on C1, LogC4+AWG4 on C2, RED Log3G10 + REDWideGamutRGB on C3, each on a 2 s hold in STILL; hold again = back to stock; key watcher X31)"),
 }
-LOADER_STAGE = ("W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W10", "W11", "W12", "W13", "W14", "W15", "W16", "W17", "W18", "W19", "W20", "W21", "W22")
-LOADER_PLANS = {"check": "W50", "og2560": "W51", "og2560pal": "W52", "squeeze": "W53", "og57": "W54", "og57pal": "W55", "og2560dsq": "W60", "og2560paldsq": "W61", "og57dsq": "W62", "og57paldsq": "W63", "og57evf": "W64", "og57palevf": "W65"}                                    # plan name: the step that chooses it
+LOADER_STAGE = ("W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W10", "W11", "W12", "W13", "W14", "W15", "W16", "W17", "W18", "W19", "W20", "W21", "W22", "W23", "W24", "W25", "W26", "W27", "W28", "W29", "W80", "W81", "W82", "W83", "W84", "W85", "W86", "W87", "W88", "W89", "W90", "W91", "W92", "W93", "W94", "W95", "W96", "W97", "W98")
+LOADER_PLANS = {"check": "W50", "og2560": "W51", "og2560pal": "W52", "squeeze": "W53", "og57": "W54", "og57pal": "W55", "og2560dsq": "W60", "og2560paldsq": "W61", "og57dsq": "W62", "og57paldsq": "W63", "og57evf": "W64", "og57palevf": "W65", "og57evflogc4": "W66", "og57evflc4awg4": "W67", "og69": "W68", "og69lc4awg4": "W69", "menu": "W70", "menulc4awg4": "W71", "menuall": "W72", "og57lc4probe": "W73", "cardsel": "W74", "keysdsq": "W75"}                                    # plan name: the step that chooses it
 LOADER_FLASH = ("W40", "W41", "W58", "W59")
 LOADER_BUILD = "fx2boot_v1"
 # --- loader steps: end
 WRITE_STEPS.update(LOADER_STEPS)
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800, "W": 3500}[k[0]] + int(k[1:])
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800, "R": 2900, "C": 3000, "O": 3100, "W": 3500}[k[0]] + int(k[1:])
                for k in WRITE_STEPS})
 # Pull request 19 of the public repo (a contributor's, merged 2026-11-29; folded into the map the same day, libraries byte for byte):
 # Steps that change one instruction of appFw.so's in-memory code (helper_fx2/rdhevc.c, s25hevc.c): XAVC S 4K 4:2:2 10-bit records
@@ -296,7 +457,7 @@ def check_result(data):
             _, n_, hx_ = ln.split(" ")
             if re.fullmatch(r"[0-9a-f]+", hx_):
                 other_bytes[n_] = hx_
-    s3 = {"header": head, "verdict": verdict, "ready": verdict.startswith("VERDICT READY"),
+    s3 = {"raw_lines": lines if WHICH in ("osdprobe", "osdmsg", "osdbadge", "cardprobe", "cardread", "cardwrite", "rawscan", "rawgrab", "rawscanlater", "rawfetch") else [], "header": head, "verdict": verdict, "ready": verdict.startswith("VERDICT READY"),
           "identity_same": count(r"SAME as the 1\.01 update$"), "identity_differs": count(r"DIFFERS from the 1\.01 update$"),
           "coprocessor_sites": sites, "libmpr_sites": [ln for ln in lines if ln.startswith("lm ")],
           # 2026-11-27: the bytes of each main-processor site, so that a state other than the 4K design's (5.7K: K19 / M19) can be named
@@ -316,6 +477,34 @@ def check_result(data):
         if rv and len(states) == 1 and next(iter(states)) in rd:
             info = rd[next(iter(states))]
             rv.update(records_in_place=info["design"], first_scaler_by_records=info["first_scaler"], sizes_agree=rv["first_scaler"] == info["first_scaler"])
+    if WHICH == "osdprobe":                         # LOCAL 2026-12-08: the probe's own completeness stands in for the dump's VERDICT line
+        s3["ready"] = head.startswith("fx2read fx2osdprobe_v1 ") and "ILME-FX2 1.01" in head and "== done" in lines
+    if WHICH == "cardprobe":                        # LOCAL 2026-12-08: the probe's own completeness stands in for the dump's VERDICT line
+        s3["ready"] = head.startswith("fx2read fx2cardprobe_v1 ") and "ILME-FX2 1.01" in head and "== done" in lines
+    if WHICH == "cardread":                         # LOCAL 2026-12-09: READY = all three passes measured
+        s3["ready"] = (head.startswith("fx2read fx2cardspeed_v1 cardread ") and "ILME-FX2 1.01" in head and "== done" in lines
+                       and "OUTCOME MEASURED" in lines)
+    if WHICH == "cardwrite":                        # LOCAL 2026-12-09: READY = the whole 1 GiB written ("STOPPED" / "NOTHING WRITTEN" are not)
+        s3["ready"] = (head.startswith("fx2read fx2cardspeed_v1 cardwrite ") and "ILME-FX2 1.01" in head and "== done" in lines
+                       and any(ln.startswith("DONE: wrote ") for ln in lines))
+    if WHICH == "rawscan":                          # LOCAL 2026-12-09: READY = both pools scanned to the end
+        s3["ready"] = (head.startswith("fx2read fx2rawscan_v1 rawscan ") and "ILME-FX2 1.01" in head and "== done" in lines
+                       and "OUTCOME SCANNED" in lines)
+    if WHICH == "rawscanlater":                     # LOCAL 2026-12-09: READY = the scanner runs (its .part file appeared)
+        s3["ready"] = (head.startswith("fx2read fx2rawscan_v1 rawscanlater ") and "ILME-FX2 1.01" in head and "== done" in lines
+                       and "OUTCOME ARMED" in lines)
+    if WHICH == "rawfetch":                         # LOCAL 2026-12-09: READY = a finished deferred scan was fetched
+        s3["ready"] = (head.startswith("fx2read fx2rawscan_v1 rawfetch ") and "ILME-FX2 1.01" in head and "== done" in lines
+                       and any(ln.startswith("== deferred result ") for ln in lines) and "OUTCOME SCANNED" in lines)
+    if WHICH == "rawgrab":                          # LOCAL 2026-12-09: READY = the whole span grabbed twice
+        s3["ready"] = (head.startswith("fx2read fx2rawscan_v1 rawgrab ") and "ILME-FX2 1.01" in head and "== done" in lines
+                       and any(ln.startswith("DONE: grabbed ") for ln in lines))
+    if WHICH == "osdmsg":                           # LOCAL 2026-12-08: READY = the message was drawn and the rows put back ("NOTHING TO DO" is not)
+        s3["ready"] = (head.startswith("fx2read fx2msg_v2 ") and "ILME-FX2 1.01" in head and "== done" in lines
+                       and any(ln.startswith("DONE: message shown ") for ln in lines))
+    if WHICH == "osdbadge":                         # LOCAL 2026-12-08: READY = the badges were drawn and read back ("NOTHING TO DO" is not)
+        s3["ready"] = (head.startswith("fx2read fx2badge_v1 ") and "ILME-FX2 1.01" in head and "== done" in lines
+                       and any(ln.startswith("DONE: badges drawn once ") for ln in lines))
     if WHICH == "sample":
         # LOCAL 2026-12-04: the sampler prints "s<n> <t_ns> <15-byte hex>" lines (1222d08 u8, cfc0, cfc4, cfc8 u32 LE, b8, b9) and one summary
         samples = []
@@ -583,6 +772,59 @@ def run_helper(data):
     if WHICH in WRITE_STEPS:                        # the write libraries are emulated by helper_fx2/emu_fx2_write.py; here only the session flow is simulated
         text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (WHICH[1:], WHICH[1:])
         return text.encode(), "canned"
+    if WHICH == "osdprobe":                         # LOCAL 2026-12-08: modelled by FX2_Report/emu/og69/osd/emu_osdprobe.py; here only the session flow
+        text = ("fx2read fx2osdprobe_v1 osdprobe for ILME-FX2 1.01; read-only\n== maps\nmap 7e28a1e000-7e28f1e000 rw-s 438996000 00:06 2057 /dev/mem\n"
+                "osd 438996000 640 480 rgba4444\n0000*307200\nosdend 438996000 pixels 307200 nonzero 0 fnv 00000000\n"
+                "osd 43a734000 640 480 rgba4444\n!! im.elf has no /dev/mem view at this address this boot: not read\n== done\n")
+        return text.encode(), "canned"
+    if WHICH == "osdbadge":                         # LOCAL 2026-12-08: modelled by FX2_Report/emu/og69/osd/badge/emu_badge.py; here only the session flow
+        text = ("fx2read fx2badge_v1 osdbadge for ILME-FX2 1.01; writes only 4 small badges on the screen overlay, once\n"
+                "== level 28: corner badges drawn once, then read back (persistence probe)\n"
+                "summary b0 TL: first change none, most differing 0, at the end 0 (badge intact)\n"
+                "DONE: badges drawn once and left in place; read back 5000 ms (500 polls) in both buffers 0x438996000 0x43a734000\n== done\n")
+        return text.encode(), "canned"
+    if WHICH == "cardprobe":                        # LOCAL 2026-12-08: modelled by FX2_Report/emu/og69/sdsettings/probe/emu_cardprobe.py; here only the session flow
+        text = ("fx2read fx2cardprobe_v1 cardprobe for ILME-FX2 1.01; read-only\n== nodes\nnode /dev/mmcb mode 060600 rdev 179:0 block\n"
+                "node /dev/mmcb1 mode 060600 rdev 179:1 block\npart  179        0  124903424 mmcb\npart  179        1  124887040 mmcb1\n"
+                "== whole /dev/mmcb\nmbrsig 55aa\nmbrpart 0 type 07 boot 00 lba 32768 sectors 249774080\n"
+                "== partition /dev/mmcb1\nbootsig 55aa\nfs exfat partoff 32768 vollen 249774080 fatoff 16384 fatlen 7680 heapoff 32768 "
+                "clusters 975672 root 4 serial 1a2b3c4d rev 0100 flags 0000 bps_shift 9 spc_shift 8 nfats 1\ncluster_bytes 131072\n"
+                "== dir root\nitem dir attr 0010 clus 5 size 131072 nofatchain 1 name \"PRIVATE\"\n"
+                "item dir attr 0010 clus 9 size 131072 nofatchain 1 name \"FX2BOOT\"\ndirend root items 2 entries 9 clusters 1\n"
+                "== dir FX2BOOT\nitem file attr 0020 clus 10 size 12 nofatchain 1 name \"SETTINGS.TXT\"\ndirend FX2BOOT items 1 entries 3 clusters 1\n"
+                "found FX2BOOT/SETTINGS.TXT\ntext bytes 12 of 12\ntxt gamut=awg4\n== reads blocks 5 max_us 900 total_us 3000\n== done\n")
+        return text.encode(), "canned"
+    if WHICH in ("cardread", "cardwrite"):          # LOCAL 2026-12-09: modelled by FX2_Report/emu/ram_method/cardspeed/emu_cardspeed.py (its dry-run results)
+        path = Path(__file__).resolve().parents[5] / "FX2_Report" / "emu" / "ram_method" / "cardspeed" / ("dryrun_%s_result.txt" % WHICH)
+        if path.exists():
+            return path.read_bytes(), "canned"
+        text = ("fx2read fx2cardspeed_v1 %s for ILME-FX2 1.01; canned\n%s== done\n"
+                % (WHICH, "OUTCOME MEASURED\n" if WHICH == "cardread" else "DONE: wrote 1073741824 bytes inside RAWCAP.BIN\n"))
+        return text.encode(), "canned"
+    if WHICH in ("rawscanlater", "rawfetch"):       # LOCAL 2026-12-09: modelled by emu_rawscan.py --deferred (its dry-run results)
+        path = Path(__file__).resolve().parents[5] / "FX2_Report" / "emu" / "ram_method" / "rawscan" / "dryrun" / ("%s_result.txt" % WHICH)
+        if path.exists():
+            return path.read_bytes(), "canned"
+        text = ("fx2read fx2rawscan_v1 %s for ILME-FX2 1.01; canned\n%s== done\n"
+                % (WHICH, "OUTCOME ARMED\n" if WHICH == "rawscanlater" else "== deferred result x\nOUTCOME SCANNED\n"))
+        return text.encode(), "canned"
+    if WHICH in ("rawscan", "rawgrab"):             # LOCAL 2026-12-09: modelled by FX2_Report/emu/ram_method/rawscan/emu_rawscan.py (its dry-run results)
+        path = Path(__file__).resolve().parents[5] / "FX2_Report" / "emu" / "ram_method" / "rawscan" / "dryrun" / ("%s_result.txt" % WHICH)
+        if path.exists():
+            return path.read_bytes(), "canned"
+        text = ("fx2read fx2rawscan_v1 %s for ILME-FX2 1.01; canned\n%s== done\n"
+                % (WHICH, "OUTCOME SCANNED\n" if WHICH == "rawscan" else "DONE: grabbed 8388608 bytes twice inside RAWCAP.BIN\n"))
+        return text.encode(), "canned"
+    if WHICH == "osdmsg":                           # LOCAL 2026-12-08: modelled by FX2_Report/emu/og69/osd/emu_msg.py; here only the session flow
+        text = ("fx2read fx2msg_v2 osdmsg for ILME-FX2 1.01; writes only the screen overlay\n== level 27 (power-on message)\n"
+                "message: LOGC4 AWG4 5.7K\nDONE: message shown 1500 ms (300 passes), rows 208..271 put back in both buffers 0x438996000 0x43a734000\n"
+                "== done\n")
+        return text.encode(), "canned"
+    if WHICH == "sample":                           # LOCAL 2026-12-04: no Unicorn model of the sampler; the session flow is simulated with a canned result
+        text = ("fx2read fx2sample_v7 sample for ILME-FX2 1.01; read-only\n== sampler\ns0 0 000000000000000000000000000000\n"
+                "pages first 0 0020220100000000:11111111 0050d80000000000:22222222 00c0900100000000:33333333 00409c0100000000:44444444 ok\n"
+                "sampler 1 samples, 8 page reads, 1000 ns first read, 5000000 ns total\n== done\n")
+        return text.encode(), "canned"
     try:
         import emu_fx2
     except Exception:
@@ -823,6 +1065,110 @@ def report(session, facts, which):
         for ln in lines:
             session.say(ln)
         return
+    if which == "osdbadge":                         # LOCAL 2026-12-08
+        lines = ["FX2 1.01 osdbadge (screen overlay only), %s" % time.strftime("%Y-%m-%d %H:%M:%S"), f["header"],
+                 "OUTCOME: %s" % ("badges drawn once and read back for 5 s (left on screen)" if f["ready"] else "NOT DRAWN (see the lines below)")]
+        lines += [ln for ln in f.get("raw_lines", []) if ln.startswith(("badge ", "before ", "t ", "summary ", "outside ", "events ", "DONE:", "NOTHING TO DO", "!!"))]
+        session.save_bytes("fx2_report.txt", ("\n".join(lines) + "\n").encode())
+        for ln in lines:
+            session.say(ln)
+        return
+    if which == "cardprobe":                        # LOCAL 2026-12-08: the whole raw result is kept; the report lists what the card holds
+        raw = f.get("raw_lines", [])
+        found = "found FX2BOOT/SETTINGS.TXT" in raw
+        why = next((ln for ln in raw if ln.startswith(("no FX2BOOT", "no card nodes", "fs fat", "fs unknown"))), None)
+        lines = ["FX2 1.01 cardprobe (read-only), %s" % time.strftime("%Y-%m-%d %H:%M:%S"), f["header"],
+                 "OUTCOME: %s" % ("probe ran to the end; " + ("FX2BOOT/SETTINGS.TXT FOUND" if found else "settings file NOT found (%s)" % why)
+                                  if f["ready"] else "probe stopped early (see the lines below)")]
+        lines += [ln for ln in raw if ln.startswith(("node ", "part ", "mbrpart ", "fs ", "cluster_bytes ", "== dir ", "item ", "dirend ",
+                                                     "found ", "no ", "text bytes ", "txt ", "== reads ", "!!"))]
+        session.save_bytes("fx2_report.txt", ("\n".join(lines) + "\n").encode())
+        for ln in lines:
+            session.say(ln)
+        return
+    if which in ("cardread", "cardwrite"):          # LOCAL 2026-12-09: the whole raw result is kept (verify_rawcap.py reads it)
+        raw = f.get("raw_lines", [])
+        if which == "cardread":
+            out = "measured (MB/s per block size below)" if f["ready"] else "NOT measured (see the lines below)"
+        else:
+            out = next((ln for ln in raw if ln.startswith(("DONE: wrote", "STOPPED after", "NOTHING WRITTEN"))), "stopped early (see the lines below)")
+        lines = ["FX2 1.01 %s, %s" % (which, time.strftime("%Y-%m-%d %H:%M:%S")), f["header"], "OUTCOME: %s" % out]
+        lines += [ln for ln in raw if ln.startswith(("node ", "size ", "open ", "pass ", "kmsg", "OUTCOME ", "contiguous", "range ", "header ",
+                                                     "written ", "sectors ", "speed ", "MBps ", "readback", "stop ", "!!"))]
+        if which == "cardwrite":
+            lines.append("Next: card into the Mac, then python3 FX2_Report/emu/ram_method/cardspeed/verify_rawcap.py after /Volumes/<card> "
+                         "--result %s" % (Path(session.dir) / "readcheck_result.txt" if getattr(session, "dir", None) else "<this session folder>/readcheck_result.txt"))
+        session.save_bytes("fx2_report.txt", ("\n".join(lines) + "\n").encode())
+        for ln in lines:
+            session.say(ln)
+        return
+    if which in ("rawscanlater", "rawfetch"):       # LOCAL 2026-12-09: the deferred scan
+        raw = f.get("raw_lines", [])
+        res = Path(session.dir) / "readcheck_result.txt" if getattr(session, "dir", None) else "<this session folder>/readcheck_result.txt"
+        out = next((ln[8:] for ln in reversed(raw) if ln.startswith("OUTCOME ")), "no OUTCOME line (see the lines below)")
+        if which == "rawscanlater":
+            keep = ("binary ", "spawned ", "scanner ", "!!", "OUTCOME ")
+            nxt = ("Next: UNPLUG the USB cable now. Within 20 s put the camera in the state to scan (STILL, or the MOVIE switch; RAW Output set "
+                   "beforehand). Leave it alone for 2 minutes (the scanner waits for live view, then 25 s, then ~6 s of scanning). Then plug "
+                   "in and open session_rawfetch.command." if f["ready"] else
+                   "Next: nothing is running. Read the lines above; a busy .part means: battery out, then try again.")
+        else:
+            keep = ("== deferred", "pid ", "p ", "live ", "scan at", "memguard", "!!", "tiles ", "faults ", "stop ", "OUTCOME ")
+            nxt = "Next: python3 FX2_Report/emu/ram_method/rawscan/rawscan_analyze.py S2=%s (label it S1/S2/S3 by camera state)" % res
+        lines = ["FX2 1.01 %s, %s" % (which, time.strftime("%Y-%m-%d %H:%M:%S")), f["header"], "OUTCOME: %s" % out]
+        lines += [ln for ln in raw if ln.startswith(keep)] + [nxt]
+        session.save_bytes("fx2_report.txt", ("\n".join(lines) + "\n").encode())
+        for ln in lines:
+            session.say(ln)
+        return
+    if which in ("rawscan", "rawgrab"):             # LOCAL 2026-12-09: the whole raw result is kept (rawscan_analyze.py / rawgrab_render.py read it)
+        raw = f.get("raw_lines", [])
+        res = Path(session.dir) / "readcheck_result.txt" if getattr(session, "dir", None) else "<this session folder>/readcheck_result.txt"
+        if which == "rawscan":
+            out = next((ln[8:] for ln in raw if ln.startswith("OUTCOME ")), "no OUTCOME line (see the lines below)")
+            keep = ("map ", "maps ", "memguard", "!!", "tiles ", "faults ", "stop ", "OUTCOME ")
+            nxt = "Next: python3 FX2_Report/emu/ram_method/rawscan/rawscan_analyze.py S2=%s (label it S1/S2/S3 by camera state)" % res
+        else:
+            out = next((ln for ln in raw if ln.startswith(("DONE: grabbed", "STOPPED after", "NOTHING WRITTEN"))), "stopped early (see the lines below)")
+            keep = ("node ", "contiguous", "range ", "header ", "request ", "grab ", "blk ", "memguard", "kmsg", "written ", "speed ", "readback",
+                    "stop ", "!!")
+            nxt = ("Next: card into the Mac, then python3 FX2_Report/emu/ram_method/rawscan/rawgrab_render.py render /Volumes/<card> --result %s "
+                   "--out <folder>" % res)
+        lines = ["FX2 1.01 %s, %s" % (which, time.strftime("%Y-%m-%d %H:%M:%S")), f["header"], "OUTCOME: %s" % out]
+        lines += [ln for ln in raw if ln.startswith(keep)] + [nxt]
+        session.save_bytes("fx2_report.txt", ("\n".join(lines) + "\n").encode())
+        for ln in lines:
+            session.say(ln)
+        return
+    if which == "osdmsg":                           # LOCAL 2026-12-08
+        lines = ["FX2 1.01 osdmsg (screen overlay only), %s" % time.strftime("%Y-%m-%d %H:%M:%S"), f["header"],
+                 "OUTCOME: %s" % ("message drawn and rows put back" if f["ready"] else "NOT DRAWN (see the lines below)")]
+        lines += [ln for ln in f.get("raw_lines", []) if ln.startswith(("message:", "DONE:", "NOTHING TO DO", "!!"))]
+        session.save_bytes("fx2_report.txt", ("\n".join(lines) + "\n").encode())
+        for ln in lines:
+            session.say(ln)
+        return
+    if which == "osdprobe":                         # LOCAL 2026-12-08: the raw result is the record; render it with og69/osd/osd_render.py
+        lines = ["FX2 1.01 osdprobe (read-only), %s" % time.strftime("%Y-%m-%d %H:%M:%S"), f["header"]]
+        lines += [ln for ln in f.get("raw_lines", []) if ln.startswith(("osd ", "osdend ", "!!"))]
+        session.save_bytes("fx2_report.txt", ("\n".join(lines) + "\n").encode())
+        for ln in lines:
+            session.say(ln)
+        return
+    if which == "sample":                           # LOCAL 2026-12-04
+        sp = f.get("sampler", {})
+        lines = ["FX2 1.01 sample, %s" % time.strftime("%Y-%m-%d %H:%M:%S"), f["header"], str(sp.get("summary")),
+                 "samples: %d (page lines %d)" % (sp.get("count", 0), sp.get("page_lines", 0)),
+                 "self-check: %s (%d page-hash lines)" % ("INVALID: cached view, do not use" if sp.get("invalid") else
+                                                          ("ok" if sp.get("hash_checks") else "MISSING"), sp.get("hash_checks", 0)),
+                 "counter 0x190cfc0 values seen: %s" % sp.get("cfc0_values"), "neighbour 0x190cfc4 values seen: %s" % sp.get("cfc4_values"),
+                 "gate 1 byte 0x1222d08 values seen: %s" % sp.get("gate1_values"), "flag 0x19c45b8 values seen: %s" % sp.get("b8_values"),
+                 "first: %s" % sp.get("first"), "last: %s" % sp.get("last")]
+        lines += ["problem lines:"] + ["  " + ln for ln in f["problem_lines"]] if f["problem_lines"] else ["no problem lines"]
+        session.save_bytes("fx2_report.txt", ("\n".join(lines) + "\n").encode())
+        for ln in lines:
+            session.say(ln)
+        return
     lines = ["FX2 1.01 %s, %s" % (which, time.strftime("%Y-%m-%d %H:%M:%S")), f["header"], f["verdict"],
              "identity: %d same, %d differ" % (f["identity_same"], f["identity_differs"]),
              "kernel: %s" % f["kernel_version"], "command line: %s" % f["kernel_command_line"]]
@@ -975,12 +1321,23 @@ def main():
     ap.add_argument("--writes-memory", action="store_true", help="needed for a write step (%s): it changes the running camera's memory" % ", ".join(WRITE_STEPS))
     ap.add_argument("--writes-flash", action="store_true", help="needed besides --writes-memory for a start-up loader step that can write the camera's flash "
                     "(%s): a battery change does not undo it, the uninstall step W41 does" % ", ".join(LOADER_FLASH))
+    ap.add_argument("--writes-card", action="store_true", help="needed for cardwrite / rawgrab: they write the memory card (only inside RAWCAP.BIN)")
     a = ap.parse_args()
+    if a.which == "cardwrite" and a.go and not (a.dry_run or a.selftest) and not a.writes_card:   # LOCAL 2026-12-09
+        raise SystemExit("cardwrite writes the memory card (up to 1 GiB, only inside RAWCAP.BIN, after checking its header). It needs --writes-card. "
+                         "Nothing was sent.")
+    if a.which == "rawgrab" and a.go and not (a.dry_run or a.selftest) and not a.writes_card:     # LOCAL 2026-12-09
+        raise SystemExit("rawgrab writes the memory card (two copies of up to 128 MiB, only inside RAWCAP.BIN, after checking its header and request). "
+                         "It needs --writes-card. Nothing was sent.")
     if a.which in WRITE_STEPS and a.go and not (a.dry_run or a.selftest) and not a.writes_memory:
         raise SystemExit("%s is a write step: %s. It needs --writes-memory as well. Use fx2_apply.py. Nothing was sent." % (a.which, WRITE_STEPS[a.which][2]))
     if a.which in LOADER_FLASH and a.go and not (a.dry_run or a.selftest) and not a.writes_flash:
         raise SystemExit("%s can write the camera's FLASH: %s. A battery change does not undo that; the uninstall step (W41) does. "
                          "It needs --writes-flash as well. Use the start-up loader's launchers. Nothing was sent." % (a.which, WRITE_STEPS[a.which][2]))
+    if a.which == "osdbadge" and a.go and not (a.dry_run or a.selftest) and not a.writes_memory:   # LOCAL 2026-12-08
+        raise SystemExit("osdbadge draws four small badges on the screen overlay once and leaves them. It needs --writes-memory. Nothing was sent.")
+    if a.which == "osdmsg" and a.go and not (a.dry_run or a.selftest) and not a.writes_memory:     # LOCAL 2026-12-08
+        raise SystemExit("osdmsg draws on the screen overlay for 1.5 s (rows 208..271, put back afterwards). It needs --writes-memory. Nothing was sent.")
     lib = use(a.which)
     if a.dry_run or a.selftest:
         if a.selftest:                              # --dry-run and --selftest win over --go (the launchers always pass --go): nothing is sent
@@ -1020,6 +1377,8 @@ def main():
                 {False: "no (confirmed)", True: "YES", None: "not sent" if not out.get("library_sent") and not a.remove_only else "UNKNOWN"}[out.get("library_on_camera_after")]))
             if a.which in WRITE_STEPS:
                 print("This was a WRITE step. A cold boot (battery out for 10 seconds) undoes everything written. The power switch alone does NOT: on the FX2 it puts the image processor's steps back but keeps the encoder step (L19), a mixed state not to record in (GitHub issue 5). Keep the camera on between steps; to undo, use the putback or take the battery out.")
+            elif a.which == "rawscanlater":           # LOCAL 2026-12-09
+                print("Memory was not changed, but a scanner PROCESS was left running on the camera (it ends itself within ~4.5 min; battery out ends it at once). Unplug the USB cable now.")
             else:
                 print("Nothing on the camera was changed. Unplug and replug the USB cable before another run; a cold boot (battery out) clears the result file.")
 

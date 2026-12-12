@@ -14,8 +14,8 @@ BEGIN, END = "# --- loader steps: begin (helper_fx2/sdboot/update_runner.py writ
 pins = json.loads((HERE / "fx2boot_pins.json").read_text(encoding="utf8"))
 steps = {k: v for k, v in pins["steps"].items() if k.startswith("W")}
 lines = [BEGIN,
-         '# The start-up loader, build %s ("sdboot": helper_fx2/sdboot/, modding/FX2_SDBOOT.md). W1..W%d bring its files to the camera\'s RAM disk'
-         % (pins["build"], len(pins["stage_order"])),
+         '# The start-up loader, build %s ("sdboot": helper_fx2/sdboot/, modding/FX2_SDBOOT.md). %s bring its files to the camera\'s RAM disk'
+         % (pins["build"], "W1..W%d" % len(pins["stage_order"]) if len(pins["stage_order"]) < 30 else "W1..W29, W80..W%d" % (80 + len(pins["stage_order"]) - 30)),
          "# (/tmp_wbshd, nothing on flash), W50..W53 choose what its helper applies (RAM copy), W30 runs the helper once from RAM, W42 reads its status;",
          "# W40 INSTALLS it on flash (/etc/fx2boot and /etc/ld.so.preload) and W41 removes it. A step in LOADER_FLASH can write the camera's flash:",
          "# it needs --writes-flash besides --writes-memory. A battery change does not undo a flash step; W41 does.",
