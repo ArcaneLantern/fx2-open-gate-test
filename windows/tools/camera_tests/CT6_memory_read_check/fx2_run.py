@@ -203,6 +203,17 @@ WRITE_STEPS.update({
     "CF20": ("libJit_fx2_CF20.so", "7b99d24ca74d571eda09abd4274a5898ef375e28f53efca157392866fb52e81f", "put back the encoder-side design ogfile69_fx2_v1"),
 })
 
+# 5.7K AT 29.97p ON NTSC (modding/designs/og57n880n_fx2_v1.json, ogfile57r300m1n_fx2_v1.json; PORT_NOTES.md "5.7K at 29.97p"). Letters NP (NTSC 30p). An
+# NTSC FX2's full-frame 4K 29.97p runs drive mode 0x880, as a PAL one's 25p does: NP5 is J5 with the stored record of the 60 Hz input table, so it
+# refuses on PAL, as J5 refuses on NTSC. NP19 is K19 plus the fourteen 29.97p descriptors; NP20 also takes K19's sites back.
+# NOT YET RUN ON AN FX2 (offline-emulated only).
+WRITE_STEPS.update({
+    "NP5": ("libJit_fx2_NP5.so", "d15bae952a23072a178c601544eeb22e7554d76e15304280a6873c8a5c9c06e6", "apply the sensor-side design og57n880n_fx2_v1 for 5.7K at 29.97p on NTSC (mode 0x880: J5's cells and 5760x3840 records, the stored record of the 60 Hz table). NOT YET RUN ON AN FX2 (offline-emulated only)"),
+    "NP6": ("libJit_fx2_NP6.so", "2b8a430631c3f95db77e476e7e5b24897cb293d7dc424d1cf261f33ad5ccf69f", "put back the sensor-side design og57n880n_fx2_v1 (NTSC 29.97p)"),
+    "NP19": ("libJit_fx2_NP19.so", "fa6605754689abb74f35da78d54ec0fb0178e1de353a9012e20f4a6e7b01acea", "apply the encoder-side design ogfile57r300m1n_fx2_v1 for 5.7K at 29.97p (437 + 14 sites: K19's, and the 29.97p descriptors at 5760x3840). NOT YET RUN ON AN FX2 (offline-emulated only)"),
+    "NP20": ("libJit_fx2_NP20.so", "b117dbc17d63d5d7ace4d39b2f21d2aad0157a469af5f098c0e2e32044dc60c3", "put back the encoder-side design ogfile57r300m1n_fx2_v1 (or K19's)"),
+})
+
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800, "R": 4100, "O": 4200, "C": 4300}[k[0]] + int(step_level(k))
                for k in WRITE_STEPS})
@@ -358,6 +369,14 @@ def decode_pages(pages):
         b, st, dz = bytes.fromhex(v["record"]), bytes.fromhex(sp["stock"]), bytes.fromhex(sp["design"])
         offs = [k for k in range(size) if st[k] != dz[k]]
         out["stored_record_design_pal_bytes"] = {"stock": sum(b[k] == st[k] for k in offs), "design": sum(b[k] == dz[k] for k in offs), "of": len(offs)}
+    # the same for the NTSC 29.97p design (NP5: the 60 Hz stock record), reported only where the record holds the design's bytes
+    sn30 = ref.get("stored_record_design_ntsc30")
+    v = recs.get(sn30["mode"]) if sn30 else None
+    if v:
+        b, st, dz = bytes.fromhex(v["record"]), bytes.fromhex(sn30["stock"]), bytes.fromhex(sn30["design"])
+        offs = [k for k in range(size) if st[k] != dz[k]]
+        if all(b[k] == dz[k] for k in offs):
+            out["stored_record_design_ntsc30_bytes"] = {"stock": sum(b[k] == st[k] for k in offs), "design": len(offs), "of": len(offs)}
     t = mem(int(ref["size_table_address"], 16), 128)
     if t is not None:
         out["size_table"] = [list(struct.unpack_from("<HHI", t, 8 * k)) for k in range(16)]
@@ -575,6 +594,39 @@ def use(which):
 _make_sim = R.make_sim
 
 
+def ntsc30_states_ok():
+    """camera_state() on made-up results, from the reference data's own bytes: NP5 (5.7K at 29.97p, NTSC) against the states it resembles."""
+    ref = reference()
+    n30, pal, k19 = ref["stored_record_design_ntsc30"], ref["stored_record_design_pal"], ref["encoder_states"]["K19"]
+
+    def read(cells, cells880, records, rec8c0, rec880, k19_on=False, dump=False):
+        sites = {"S0": cells, "record_left": records, "record_right": records}
+        f = {"other_bytes": {}, "avcam_stock": 0 if k19_on else 101, "avcam_target": 0, "avcam_other": 101 if k19_on else 0,
+             "avcam_bytes": k19["av"] if k19_on else {}, "libmpr_bytes": k19["lm"] if k19_on else {}}
+        if dump:                                     # a dump decodes the 0x880 record from its pages, through decode_pages()
+            pages, base = {}, int(ref["records_address"], 16)
+            blob = b"".join(bytes.fromhex(rec880 if m == "0x880" else ref["emulated_stock_records"][m]) for m in ref["mode_ids"])
+            for p in range(base & ~0xFFF, base + len(blob), 4096):
+                pages[p] = ("records", bytes(blob[p + k - base] if 0 <= p + k - base < len(blob) else 0 for k in range(4096)))
+            f["decoded"] = decode_pages(pages)
+            sites["stored_record"] = rec8c0
+        else:
+            sites.update(pal_S0=cells880, stored_record=rec8c0, pal_stored_record="OTHER (not counted: filled at run time)")
+            f["other_bytes"]["pal_stored_record"] = rec880
+        f["coprocessor_sites"] = [{"name": k, "state": v} for k, v in sites.items()]
+        cs = camera_state(f)
+        return cs["family"].split(" ")[0], cs["sensor_side"], cs["encoder_side"]
+    S, T, K, O = "STOCK", "TARGET", "K57", "OTHER (not counted: filled at run time)"
+    np5, np5_dump = read(S, T, K, S, n30["design"], True), read(S, T, K, S, n30["design"], True, dump=True)
+    j5, k5, stock = read(S, T, K, O, pal["design"], True), read(T, S, K, T, n30["stock"], True), read(S, S, S, S, n30["stock"])
+    stock_dump, power, odd = read(S, S, S, S, n30["stock"], dump=True), read(S, S, S, S, n30["stock"], True), read(S, T, K, S, n30["stock"])
+    return (np5[0] == np5_dump[0] == "NTSC" and np5[1] == "NP5 og57n880n_fx2_v1 (NTSC 5.7K at 29.97p)" and np5_dump[1].startswith(np5[1] + " (from mode 0x880's")
+            and all(x[2].startswith("applied (K19 or NP19, ") for x in (np5, np5_dump, power))
+            and j5[0] == "PAL" and j5[1].startswith("J5 ") and j5[2].startswith("applied (K19, ")
+            and k5[0] == "NTSC" and k5[1].startswith("K5 ") and k5[2].startswith("applied (K19, ")
+            and stock == stock_dump == ("NTSC", "none (stock)", "stock") and odd[1].startswith("MIXED"))
+
+
 def selftest(lib):
     done = []
 
@@ -592,6 +644,8 @@ def selftest(lib):
     f = r.get("result", {}).get("s3", {})
     if WHICH in WRITE_STEPS:
         check(f.get("ok") and r["result"]["header_ok"], "normal run: the step's result is read as DONE")
+        if WHICH == "NP5":
+            check(ntsc30_states_ok(), "the report names NP5 (check and dump), J5, K5 and stock apart, and says K19 or NP19 where the check cannot tell")
     else:
         check(f.get("ready") and not f.get("identity_differs"), "normal run: the %s helper reports a stock 1.01 camera as READY" % sim.how)
     if sim.how == "emulated":
@@ -728,6 +782,8 @@ def camera_state(f):
             return None
         return "STOCK" if all(b[k] == st_[k] for k in offs) else "TARGET" if all(b[k] == dz[k] for k in offs) else "OTHER"
     ntsc_rec, pal_rec = by_design_bytes("stored_record", "stored_record_design"), by_design_bytes("pal_stored_record", "stored_record_design_pal")
+    d30 = d.get("stored_record_design_ntsc30_bytes")                # NP5: mode 0x880's record on NTSC, from a dump's pages or a check's bytes
+    ntsc30 = ("TARGET" if d30["design"] == d30["of"] else None) if d30 else by_design_bytes("pal_stored_record", "stored_record_design_ntsc30")
     full = lambda x: x and x["of"] and (x["stock"] == x["of"] or x["design"] == x["of"])
     if pal_rec in ("STOCK", "TARGET") or full(d.get("stored_record_design_pal_bytes")):
         family = "PAL (mode 0x880's stored record is the 50 Hz one: 25p; use the PAL steps)"
@@ -747,6 +803,13 @@ def camera_state(f):
               ("STOCK", "TARGET", "TEST2"): "P5 ogh2560880_fx2_v1 (PAL real rows)",
               ("TARGET", "STOCK", "K57"): "K5 og57n_fx2_v1 (NTSC 5.7K)",
               ("STOCK", "TARGET", "K57"): "J5 og57n880_fx2_v1 (PAL 5.7K)"}.get((c_, p_, r_))
+    # NP5 has J5's cells and records; what tells them apart is mode 0x880's stored record (60 Hz design bytes: NP5). A dump does not read the cells.
+    if ntsc30 == "TARGET" and r_ == "K57" and c_ == "STOCK" and (p_ == "TARGET" if pal else True):
+        sensor = "NP5 og57n880n_fx2_v1 (NTSC 5.7K at 29.97p)"
+        if not pal:
+            sensor += " (from mode 0x880's stored record and the picture records: a dump does not read mode 0x880's cells)"
+    elif sensor and sensor.startswith("J5") and family.startswith("NTSC"):
+        sensor = None                                # J5's cells and records on an NTSC camera without NP5's stored record: neither of the two
     if sensor and from_dump and p_ == "TARGET":
         sensor += " (from mode 0x880's stored record and the picture records: a dump does not read mode 0x880's cells)"
     if sensor is None and not pal and c_ == "STOCK" and r_ in ("TARGET", "TEST2", "K57"):
@@ -757,7 +820,11 @@ def camera_state(f):
     for word, stt in ref.get("encoder_states", {}).items():
         if f.get("avcam_bytes") and f.get("avcam_bytes") == stt["av"] and f.get("libmpr_bytes") == stt["lm"]:
             enc57 = word
-    encoder = ("applied (%s, 5.7K: %s)" % (enc57, ref["encoder_states"][enc57]["design"]) if enc57 else
+    # NP19 leaves K19's bytes at every site this helper reads (gen_fx2.py asserts it): where NP19 is possible (anything but PAL, and K5 or
+    # J5 whole: NP5 in place, the sensor side stock as after the power switch, or mixed), the check cannot say which of the two it is, and says so
+    np19 = enc57 == "K19" and not family.startswith("PAL") and not sensor.startswith(("K5", "J5"))
+    encoder = ("applied (K19 or NP19, 5.7K: ogfile57r300m1_fx2_v4 or ogfile57r300m1n_fx2_v1; alike at every site this check reads)" if np19 else
+               "applied (%s, 5.7K: %s)" % (enc57, ref["encoder_states"][enc57]["design"]) if enc57 else
                "applied (L19)" if f["avcam_target"] and not f["avcam_stock"] and not f["avcam_other"] else
                "stock" if f["avcam_stock"] and not f["avcam_target"] and not f["avcam_other"] else
                "not read" if not (f["avcam_stock"] or f["avcam_target"] or f["avcam_other"]) else
@@ -808,6 +875,8 @@ def report(session, facts, which):
             lines.append("  mode 0x8c0, the design's %(of)d bytes: %(stock)d stock, %(design)d as the design" % d["stored_record_design_bytes"])
         if d.get("stored_record_design_pal_bytes"):          # v5
             lines.append("  mode 0x880 (PAL 25p), the PAL designs' %(of)d bytes: %(stock)d stock (50 Hz), %(design)d as the design" % d["stored_record_design_pal_bytes"])
+        if d.get("stored_record_design_ntsc30_bytes"):
+            lines.append("  mode 0x880 (NTSC 29.97p), the NP5 design's %(of)d bytes: %(design)d as the design" % d["stored_record_design_ntsc30_bytes"])
         if d.get("size_table"):
             lines.append("movie size table: " + "; ".join("%dx%d id %#x" % tuple(r) for r in d["size_table"]))
         if d.get("raw_write_buffer_words"):
@@ -836,7 +905,8 @@ def report(session, facts, which):
             if "records_in_place" in rv:
                 mode_ok = rv["mode"] in ("0x8c0", "0x880")       # the 4K 23.98p / 25p modes; another mode = the view of the last mode run (e.g. STILL)
                 lines.append("  the picture records in place (%s) give a first scaler of %dx%d: %s"
-                             % (rv["records_in_place"], *rv["first_scaler_by_records"],
+                             % (rv["records_in_place"].replace("K5 / J5", "K5 / J5 / NP5") if cs["sensor_side"].startswith("NP5") else rv["records_in_place"],
+                                *rv["first_scaler_by_records"],
                                 "the view agrees" if rv["sizes_agree"] else
                                 "the view is of mode %s, not the 4K movie mode (0x8c0 / 0x880): the camera was not on MOVIE at 4K when it was saved, "
                                 "so the two are not compared" % rv["mode"] if not mode_ok else

@@ -270,6 +270,51 @@ and their putbacks; app 0.7.
 **Not known:** anything of it on an FX2; the request word +0x88 a real recording sends (the emulation uses 3, the 4K path that records); 5.7K
 with SteadyShot Active; in-camera playback of 5.7K (never on the A7 IV); 3840 × 2560 S-I (not run on the A7 IV either; 5.7K S-I was, F1014).
 
+## 5.7K at 29.97p (NTSC): NP5 / NP6, NP19 / NP20 (NOT YET RUN ON AN FX2, offline-emulated only)
+
+The 5.7K state for an NTSC FX2's 29.97p: L13, **NP5**, K16, **NP19**, S16; put back S17, **NP20**, K17, **NP6**, L14. Form `og57_30`, `putback-57_30`.
+
+**The mode (confirmed on one FX2, 2026-12-14).** Full-frame 4K at 29.97p on NTSC runs drive mode 0x880, the one PAL uses for 25p: only 0x880 and 0x8c0 have the full-frame 16:9
+column, 0x8c0 is 23.98p, and 0x880's row in the 60 Hz input table is HMAX 500 + 1/2, VMAX 2400 = 29.970 fps. Every other per-mode row of 0x880 equals
+0x8c0's. A dump of an NTSC FX2 1.01 on MOVIE at XAVC S 4K 30p (stock) shows the resize view's mode 0x880, and its 0x880 stored record holds NP5's stock bytes at all 31 design offsets (13 other bytes differ from the emulated record: fields the camera fills while running, none of them NP5's).
+
+**Sensor side, NP5** (`og57n880n_fx2_v1`): J5's 11 cells and two picture records, byte for byte. Only the stored record (0x24de61c) differs: the FX2's own
+calculator 0x3d3024 (emulated) on the 60 Hz table in place of the 50 Hz one, with the same 31 design offsets. Its stock side equals the NTSC testers' dumps
+at all 31 and a PAL camera's at only 22, so NP5 refuses on PAL, as J5 refuses on NTSC.
+
+**Encoder side, NP19** (`ogfile57r300m1n_fx2_v1`): all of K19's 310 sites, unchanged, and 141 more av-cam sites: the fourteen 29.97p descriptors (#1, 4, 23,
+39, 54, 57, 71, 74, 403, 429, 481, 512, 521, 564) and their profiles, the way K19 sets the 23.98p and 25p ones (`build_og57.py --rates 5,3,2`). The 29.97p
+100M / 140M / 200M settings are set to record at 300 Mbps, the figures of Sony's own dormant 5760 × 3240 29.97p profiles. There is no A7 IV twin to compare with. K19's
+sites are a subset, so NP20 also takes K19 back (emulated). Six of the fourteen are
+XAVC HS 4K's: no setting reaches them, as the camera application has no XAVC HS 4K at 30p.
+
+**The risk.** The read-out takes 2382 of the frame's 2400 line periods: about 18 are left (0.25 ms). No stock mode comes near: the shortest is about 158
+[inference]. The calculator does not check the read-out against VMAX, so it cannot say whether it fits; what the sensor needs is [not traced]. If it is too
+little, expect the forced "S-Ele Refresh ng" exception (a restart to stock) or a cut picture. The encoder's 663 Mpx/s is 20% above the 25p that recorded;
+whether two cores keep up is [not traced]. Fallback, not built: a shorter window.
+
+**The read check.** fx2read_v5 is unchanged. NP5's state reads as J5's cells and records, so the PC names it by mode 0x880's stored record
+(`stored_record_design_ntsc30` in `fx2_reference.json`): those bytes on an NTSC camera are "NP5 og57n880n_fx2_v1 (NTSC 5.7K at 29.97p)", in a check and in a
+dump; J5's cells and records on an NTSC camera without them read MIXED. NP19 leaves K19's bytes at all 107 sites the helper reads, so with NP5 in place, or
+with an NTSC camera's coprocessor side stock (after the power switch), the encoder side reads "K19 or NP19".
+
+**Not together with K5 / K19.** K5 and NP5 hold the same bytes in the two picture records, so neither step refuses the other's state, and K6 / K20 say DONE on
+NP5 / NP19's state but leave 48 coprocessor and 415 av-cam bytes changed (emulated; a later check does not see the av-cam ones). So `og57_30` does not take
+`--replug` (the check in the connection stops on K5's state), and the 5.7K put backs refuse when the newest saved 5.7K session is of the other kind. A
+session made on another computer is not seen: battery pull.
+
+**NTSC only.** `og57_30` refuses `--pal` and a newest check that reads PAL, the check in the connection must not read PAL, and NP5 refuses a PAL record.
+
+| Library | SHA-256 |
+|---|---|
+| NP5 | `d15bae95` |
+| NP6 | `2b8a4306` |
+| NP19 | `fa660575` |
+| NP20 | `b117dbc1` |
+
+They are built with zig 0.13.0 from this repository's `readcheck.c`; the same compiler and flags rebuild twelve of the published libraries (J5, J6, K5, K6,
+K16, K17, K19, K20, L13, L14, S16, S17) byte for byte. A simulated pass is not camera evidence.
+
 ## The De-Squeeze Display menu: kit 1.0 (2026-11-29; built and emulated, not yet run on an FX2)
 
 The A7 IV's `dsqmenu_v7` (nine choices, movie and stills, one setting for both, a custom key) is ported as **`dsqmenu_fx2_v1`**: step

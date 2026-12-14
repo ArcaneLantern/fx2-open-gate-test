@@ -8,6 +8,7 @@
   python fx2_apply.py test5 | test6 | og2560 | test7  [--dry-run]      (fourth kit, 2026-11-26: the path to a true 3840x2560 file)
   python fx2_apply.py putback-2560 | putback-hold  [--dry-run]         (put back og2560 / test7 without a cold boot)
   python fx2_apply.py og57 | putback-57  [--dry-run]                    (2026-11-27: the 5760x3840 state, 300 Mbps; GitHub issue 7)
+  python fx2_apply.py og57_30 | putback-57_30  [--dry-run]              NTSC ONLY (5760x3840 at 29.97p; NOT YET RUN ON AN FX2, offline-emulated only)
   python fx2_apply.py og2560si | og57si | putback-2560si | putback-57si (the same with XAVC S-I 4K as well)
   python fx2_apply.py og5760x4224 | og6144x3968 | og6144x4096 | og6528x4224 | og6528x4288 (+ putback-<size>)   PAL ONLY (a contributor's pull
   request 18, ran on a PAL FX2 on 2026-11-28; 2026-12-01: forms of this kit): open gate beyond 5.7K
@@ -163,8 +164,15 @@ STEPS["putback-hevc25"] = ("s25E", "rdE")
 # only, headers 6912x2880; --no-meta: CF19, the classic step that recorded on the A7 IV), S16. NOT YET RUN ON AN FX2.
 STEPS["og69"] = ("L13", "C5", "C16", "C19", "S16")
 STEPS["putback-69"] = ("S17", "C20", "C17", "C6", "L14")
+# 5.7K at 29.97p, NTSC ONLY: og57 with NP5 (mode 0x880 with the 60 Hz stored record) in K5's place and NP19 (K19 and the 29.97p descriptors) in
+# K19's. NOT YET RUN ON AN FX2 (offline-emulated only).
+STEPS["og57_30"] = ("L13", "NP5", "K16", "NP19", "S16")
+STEPS["putback-57_30"] = ("S17", "NP20", "K17", "NP6", "L14")
 HEVC_STEPS, HEVC_PUTBACK = ("rdD", "s25D"), ("s25E", "rdE")
 PAL_ONLY_FORMS = tuple(BEYOND) + ("hevc25", "putback-hevc25") + tuple("putback-" + f[2:] for f in BEYOND)
+NTSC_ONLY_FORMS = ("og57_30", "putback-57_30")     # 29.97p is an NTSC rate; NP5's stored record is the 60 Hz one
+# the other 5.7K states' forms, which share the picture records and the encoder sites with it (last_57())
+FORMS_57 = ("og57", "og57si", "putback-57", "putback-57si")
 # the forms --hevc25 goes with: a state with an encoder step and the screen step, or its put back (4:2:0 8-bit sizes stay AVC: the word only
 # changes XAVC S 4K 4:2:2 10-bit)
 HEVC25_FORMS = ("og2560", "og57", "og5760x4224", "og6144x3968", "og69",
@@ -173,8 +181,8 @@ HEVC25_FORMS = ("og2560", "og57", "og5760x4224", "og6144x3968", "og69",
 # S-I encoder step in the S-I forms: O19 / O20 at 3840x2560 (ogfilesih2560p1_fx2_v1), R19 / R20 at 5760x3840 (ogfilesih57p1_fx2_v1). NOT YET RUN ON AN FX2.
 SI_HEVC = {"I19": "O19", "I20": "O20", "G19": "R19", "G20": "R20"}
 SI_HEVC_FORMS = ("og2560si", "og57si", "putback-2560si", "putback-57si")
-TESTS = ("test1", "test2", "test3", "test4", "squeeze", "test5", "test6", "og2560", "test7", "og57", "og2560si", "og57si") + tuple(BEYOND) + ("hevc25", "og69")
-SIZE_OF = {"og2560": "3840x2560", "og2560si": "3840x2560", "test7": "3840x2560", "og57": "5760x3840", "og57si": "5760x3840", "og69": "6912x2880",
+TESTS = ("test1", "test2", "test3", "test4", "squeeze", "test5", "test6", "og2560", "test7", "og57", "og2560si", "og57si") + tuple(BEYOND) + ("hevc25", "og69", "og57_30")
+SIZE_OF = {"og2560": "3840x2560", "og2560si": "3840x2560", "test7": "3840x2560", "og57": "5760x3840", "og57si": "5760x3840", "og69": "6912x2880", "og57_30": "5760x3840",
            "og5760x4224": "5760x4224", "og6144x3968": "6144x3968", "og6144x4096": "6144x4096", "og6528x4224": "6528x4224",
            "og6528x4288": "6528x4288", "hevc25": "3840x2160"}
 NEWKIT = {
@@ -211,6 +219,7 @@ RATE = {"NTSC": "24p (23.98p)", "PAL": "25p"}
 FORMATS = {"NTSC": "XAVC HS 4K or XAVC S 4K", "PAL": "XAVC S 4K (on PAL the FX2's XAVC HS 4K is 50p only)"}
 MOVIE_BY = {f: "MOVIE (the Still/Movie switch on MOVIE; File Format %s, %s)" % (FORMATS[f].split(" (")[0], RATE[f]) for f in RATE}
 MOVIE = MOVIE_BY["NTSC"]
+MOVIE_30 = "MOVIE (the Still/Movie switch on MOVIE; File Format XAVC S 4K, 30p (29.97p))"      # og57_30 (XAVC HS 4K has no 30p)
 # test results on FX2s (GitHub issues 1 and 5), printed with each target in place of the earlier "not yet run"
 STATUS = {"test5": "Ran on an FX2: a steady picture (GitHub issue 5).",
           "test6": "Ran on an FX2: a steady picture, but a recording froze the camera (GitHub issue 5).",
@@ -309,6 +318,22 @@ def last_check():
         if res.get("which") in ("check", "dump") and f:       # a dump makes every check the check makes, and gives the same verdict
             current = any(v in f.get("header", "") for v in ("fx2read_v1 ", "fx2read_v2 ", "fx2read_v3 ", "fx2read_v4 ", "fx2read_v5 ")) and "ILME-FX2 1.01" in f.get("header", "")
             return folder.name, current and bool(f.get("ready")) and not f.get("identity_differs")
+    return None
+
+
+def last_57():
+    """The form of the newest saved session that sent steps of a 5.7K state (FORMS_57 or NTSC_ONLY_FORMS), or None. Their put backs do not see each
+    other's state: K20 / K6 say DONE on NP19's / NP5's and leave part of it applied (emulated)."""
+    for _, man in sessions():
+        res = man.get("results", {})
+        form, which = res.get("form"), res.get("which")
+        sent = [e.get("step") for e in (res.get("one_session") or {}).get("steps", [])]
+        if form in FORMS_57 + NTSC_ONLY_FORMS and any(k in fx2_run.WRITE_STEPS for k in sent):
+            return form
+        if which in ("batch_og57", "batch_og57a", "batch_og57hevc") or not form and which in ("K5", "J5"):
+            return "og57"
+        if not form and which == "NP5":
+            return "og57_30"
     return None
 
 
@@ -413,7 +438,8 @@ def movie_session(test=None, family="NTSC"):
     column = (decoded.get("sensor_registers") or {}).get("closest_column")
     if column != fx2_run.FULL_HEIGHT_COLUMN:         # the open-gate 4K mode reads the sensor with register column 5 (as on the A7 IV), NTSC and PAL
         say("NOTE: the dump did not find the sensor in its full-height 4K mode (register column %s, not %d): the camera was probably still on" % (column, fx2_run.FULL_HEIGHT_COLUMN))
-        say("      STILL, or not at 4K %s. The steps are applied all the same. Set MOVIE (%s), replug, and run dump_info." % (RATE[family], FORMATS[family].split(" (")[0]))
+        say("      STILL, or not at 4K %s. The steps are applied all the same. Set MOVIE (%s), replug, and run dump_info."
+            % (("29.97p", "XAVC S 4K, 30p") if test == "og57_30" else (RATE[family], FORMATS[family].split(" (")[0])))
     panel = (decoded.get("display") or {}).get("panel_types")
     if panel:
         say("The rear panel reports type %d (%s). Please send this folder: it settles the FX2's panel shape." % (panel["rear_0x19d98cc"], panel["rear_aspect"]))
@@ -619,8 +645,23 @@ def main():
         steps = tuple(SI_HEVC.get(k, k) for k in steps)
     if a.hevc25 and a.what not in HEVC25_FORMS:
         raise SystemExit("--hevc25 goes with %s. Nothing was sent." % ", ".join(HEVC25_FORMS))
+    ntsc_only = a.what in NTSC_ONLY_FORMS
+    if ntsc_only:
+        known = last_family() if a.what in TESTS else None     # (a put back is not held up by an old check: its libraries refuse a PAL camera themselves)
+        if a.pal or known and known[1] != "NTSC":
+            raise SystemExit("%s is NTSC only: 29.97p is an NTSC frame rate, and its sensor step needs an NTSC camera's stored record%s. For a camera set to "
+                             "PAL, og57 --pal gives 5.7K at 25p. For 29.97p: set the camera's NTSC/PAL Selector to NTSC, run check_readonly again, then this. "
+                             "Nothing was sent." % (a.what, "" if a.pal else "; the newest check (%s) reads this camera as %s" % known))
+    if a.what == "og57_30" and a.replug:                # the saved check --replug goes by may be older than a 23.98p 5.7K state, which NP5 does not refuse
+        raise SystemExit("og57_30 goes in one USB session, after the read-only check in that session: leave out --replug. Nothing was sent.")
+    if not offline_mode and a.what.startswith("putback-") and a.what in FORMS_57 + NTSC_ONLY_FORMS:
+        last = last_57()
+        if last and (last in NTSC_ONLY_FORMS) != ntsc_only:
+            raise SystemExit("The newest 5.7K session saved here is %s, and %s would leave part of that state applied. Use %s, or pull the battery for "
+                             "10 seconds (stock). Nothing was sent." % (last, a.what, "putback-57_30" if last in NTSC_ONLY_FORMS else
+                                                                        "putback-57si" if last.endswith("si") else "putback-57"))
     pal_only = a.what in PAL_ONLY_FORMS or a.hevc25  # their sensor steps are mode 0x880's, or the HEVC words have no NTSC use (HS 4K is HEVC there)
-    by_family = any(k in PAL_STEPS for k in steps) or pal_only   # steps picked for NTSC or PAL: the check in the connection must read the same family
+    by_family = any(k in PAL_STEPS for k in steps) or pal_only or ntsc_only   # steps picked for NTSC or PAL: the check in the connection must read the same family
     if pal_only:
         if a.ntsc:
             raise SystemExit("%s is PAL only (%s). Nothing was sent."
@@ -646,13 +687,13 @@ def main():
                 raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first and get VERDICT READY (or leave out "
                                  "--replug: the check then runs in the same session). Nothing was sent."
                                  % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
-        family = choose_family(a, not offline_mode)
+        family = "NTSC" if ntsc_only else choose_family(a, not offline_mode)
         if family == "PAL":
             steps = tuple(PAL_STEPS.get(k, k) for k in steps)
     elif a.pal and a.what in NO_PAL:
         raise SystemExit("%s has no PAL build (its band design is for mode 0x8c0, NTSC only). Nothing was sent." % a.what)
     global MOVIE
-    MOVIE = MOVIE_BY[family]
+    MOVIE = MOVIE_30 if ntsc_only else MOVIE_BY[family]
     if a.no_screen and a.what not in ("apply", "putback"):
         raise SystemExit("--no-screen goes with apply or putback. Nothing was sent.")
     if a.no_meta and a.what not in ("apply", "og2560", "og57", "og2560si", "og57si", "og69", "putback-69"):
@@ -723,6 +764,17 @@ def main():
         say("  ported. NOT YET RUN ON AN FX2 (the classic encoder step CF19, --no-meta, is the one that recorded on an A7 IV).")
         say("  Camera settings: APS-C/Super 35 Off, S&Q off, File Format %s, %s. SteadyShot Off. 300 Mbps on the 100M+ settings: a V90 SD card or CFexpress Type A."
             % (TARGET_FORMATS.get("og69", {}).get(family) or FORMATS[family].split(" (")[0], RATE[family]))
+    elif a.what == "og57_30":
+        say("This is og57_30 (%s): 5.7K, a 5760x3840 file, at 29.97p. NTSC only." % " + ".join(steps))
+        say("  NOT YET RUN ON AN FX2 (offline-emulated only): you would be the first. No camera has shown that it works.")
+        say("  THE RISK: at 29.97p the taller sensor read-out fills almost the whole frame time: it leaves about 18 of the frame's 2400 line periods free,")
+        say("  far fewer than any of the camera's own modes. The picture may be cut or torn, or the camera may stop or restart by itself on MOVIE or at REC.")
+        say("  FIRST, on the stock camera (do not skip this): MOVIE at XAVC S 4K 30p, then dump_info. Its resize view line must say mode 0x880. If it says")
+        say("  another mode, stop and send the folder: that 29.97p uses 0x880 is read from the firmware files, and no camera has confirmed it yet.")
+        say("  It is in memory only: a battery pull (10 seconds) restores stock. Expect that clips made with it may be unusable.")
+        say("  Camera settings, BEFORE the battery pull and this apply: NTSC/PAL Selector NTSC, XAVC S 4K (XAVC HS 4K has no 30p) at 30p (29.97p), SteadyShot Off,")
+        say("  APS-C/Super 35 Off, S&Q, Proxy and VFR off (VFR restarted a 5.7K camera at REC, issue 29). Use no other frame rate while it is applied. 300 Mbps on the 100M and higher settings: a V90 SD card")
+        say("  or CFexpress Type A. First take: 100M 4:2:0 8-bit, 5 seconds. Keep the takes short: the sensor and the encoder work harder than in any 5.7K state so far.")
     elif a.what in FOURTH:
         say("This is %s of the fourth kit (%s)." % (a.what, " + ".join(steps)))
         say("  %s" % FOURTH[a.what])
@@ -755,6 +807,9 @@ def main():
         say("  Each step writes nothing unless its bytes are exactly the FX2 1.01 stock bytes.")
     else:
         say("It has to follow an apply of this kit.")
+        if a.what == "putback-57_30":
+            say("It puts back og57_30 (5.7K at 29.97p), whole or part-way: a step that was never applied says NOTHING TO DO. Like og57_30 it is NOT YET RUN ON")
+            say("  AN FX2 (offline-emulated only); if a step refuses or stops, the battery pull below does the same job.")
     if a.si_hevc:
         say("--si-hevc: XAVC S-I 4K is recorded as HEVC (H.265) with I pictures only (%s). The camera menu stays on XAVC S-I 4K 4:2:2 10-bit (24p 240M / 25p 250M);"
             % ("O19, 3840x2560" if "2560" in a.what else "R19, 5760x3840"))
@@ -842,6 +897,12 @@ def main():
             say("  stops by itself.%s" % (" PAL: the frame rate MediaInfo shows (25 expected)." if family == "PAL" else ""))
         say("  Do not use the power switch to undo it: it keeps the encoder step (L19) and leaves a mixed state. Battery out, or the putback.")
         say("  Do not change the frame rate or the file format while it is applied: the camera restarts by itself and is stock again (harmless).")
+        if a.what == "og57_30":
+            say("  og57_30 is NOT YET RUN ON AN FX2 (offline-emulated only), so every result helps, a failure too. Please report:")
+            say("   - the check folder: the newest folders in camera_private (after a restart by itself: switch on STILL, dump_info, then the battery pull);")
+            say("   - the clip's MediaInfo: size (5760x3840 expected), frame rate (29.970 expected), bit rate, and the record setting you chose;")
+            say("   - whether the frame is whole: all of the picture, no black, torn or garbage band, above all at the bottom;")
+            say("   - dropped or duplicated frames (step through a moving shot), and whether the camera stopped, warned or restarted by itself.")
         if "57" in a.what or a.what in BEYOND:
             say("  5.7K clips do not play back in the camera (on the A7 IV they never did): check them on a computer, and do not retry playback.")
         say("  Before the next test: battery out for 10 seconds, switch on with the switch on STILL.")

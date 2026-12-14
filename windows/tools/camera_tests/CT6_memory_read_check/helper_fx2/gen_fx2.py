@@ -112,6 +112,12 @@ def encoder_states(av, lm, fl):
             st["av" if q["binary"] == "av-cam.bin" else "lm"][hex(o)] = bytes(bufs[q["binary"]][o:o + n]).hex()
         out[word] = st
     assert out["K19"]["av"] == out["M19"]["av"] and out["K19"]["lm"] != out["M19"]["lm"]
+    # NP19 (5.7K at 29.97p) is K19 plus sites this helper does not read, so it gets no entry of its own: fx2_run.py says "K19 or NP19"
+    sites = lambda n: {(q["binary"], q["file_off"], q["new"]) for q in design(n)["patches"]}
+    read = [(q["binary"], int(q["file_off"], 16), len(q["old"]) // 2) for q in fl["patches"]]
+    assert sites("ogfile57r300m1_fx2_v4") <= sites("ogfile57r300m1n_fx2_v1")
+    assert not any(b == rb and int(o, 16) < ro + rn and ro < int(o, 16) + len(new) // 2
+                   for b, o, new in sites("ogfile57r300m1n_fx2_v1") - sites("ogfile57r300m1_fx2_v4") for rb, ro, rn in read)
     return out
 
 
@@ -174,6 +180,9 @@ def main():
     recs_ = lambda d: [q["new"] for q in d["patches"] if q["kind"] == "R"]
     assert cells(pq) == cells(pp) and pq["stored_record"]["design"] == pp["stored_record"]["design"] and recs_(pq) == recs_(og)
     assert recs_(pp) == recs_(design(TEST_DESIGNS[1])), "the PAL real-rows records are not TEST2's"
+    # NP5 (NTSC 29.97p): the PAL 5.7K design's cells and records, so this helper reads its state at the pal_* sites; only the stored record differs
+    n30 = design("og57n880n_fx2_v1")
+    assert cells(n30) == cells(pq) and recs_(n30) == recs_(design("og57n880_fx2_v1")) and n30["stored_record"]["address"] == pq["stored_record"]["address"]
     assert not {int(q["addr"], 16) for q in cells(pq)} & {int(q["addr"], 16) for q in og["patches"]}
     for q in cells(pq):
         a, old, new = int(q["addr"], 16), bytes.fromhex(q["old"]), bytes.fromhex(q["new"])
@@ -290,6 +299,9 @@ def main():
            # v5 (PAL): mode 0x880's stored record, stock (from the 50 Hz input table) and as the PAL designs make it
            "stored_record_design_pal": {"mode": pq["mode_id"], "index": pq["mode_index"], "stock": psr["stock"], "design": psr["design"],
                                         "designs": list(PAL_DESIGNS)},
+           # 5.7K at 29.97p on NTSC (NP5): mode 0x880's stored record from the 60 Hz input table, stock and as the design makes it
+           "stored_record_design_ntsc30": {"mode": n30["mode_id"], "index": n30["mode_index"], "stock": n30["stored_record"]["stock"],
+                                           "design": n30["stored_record"]["design"], "designs": [n30["design"]]},
            "screen_words": [{"address": s["ram_address"], "stock": s["old"], "new": s["new"], "note": s.get("note", "")} for s in sc["sites"]],
            "screen_design": sc["design"],
            "raw_write_buffer": [{"address": s["ram_address"], "stock": s["old"], "new": s["new"]} for s in dm["sites"]],

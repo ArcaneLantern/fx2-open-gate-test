@@ -285,3 +285,6 @@ if __name__ == "__main__":
     print("words header ogan69cp_fx2_v1", words_header("ogan69cp_fx2_v1"))
     for n in ("ogfile69r300m1_fx2_v4", "ogfile69_fx2_v1"):
         print("mp header", n, mp_header(n))
+    # 5.7K at 29.97p on NTSC: NP5/NP6 (sensor side, mode 0x880, the 60 Hz stored record) and NP19/NP20 (encoder side, K19 and the 29.97p descriptors)
+    print("sites header og57n880n_fx2_v1 (5.7K at 29.97p, NTSC, mode 0x880)", sites_header("og57n880n_fx2_v1"))
+    print("mp header ogfile57r300m1n_fx2_v1", mp_header("ogfile57r300m1n_fx2_v1"))

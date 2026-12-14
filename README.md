@@ -81,6 +81,8 @@
 | `open_gate_5760x3840_test.cmd` | **5.7K test** (issue #7): a 5760 × 3840 file, 300 Mbps on the 100M and higher settings. NTSC: XAVC HS 4K or XAVC S 4K 23.98p; a PAL-set camera takes the PAL step. Not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_5760x3840_pal.cmd` | The 5.7K test for a camera set to PAL: XAVC S 4K 25p. Not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_putback_5760x3840.cmd` | Puts the 5.7K state back without a battery pull | Yes: memory only |
+| `open_gate_5760x3840_2997_test.cmd` | **5.7K at 29.97p, NTSC only. NOT YET RUN ON AN FX2 (offline-emulated only).** XAVC S 4K at 30p (29.97p). Read "5.7K at 29.97p" below first: it may cut the picture or restart the camera | **Yes: memory only** |
+| `open_gate_putback_5760x3840_2997.cmd` | Puts 5.7K at 29.97p back without a battery pull, also after an apply that stopped part-way. NOT YET RUN ON AN FX2 (offline-emulated only) | Yes: memory only |
 | `open_gate_3840x2560_si_test.cmd` | The 3840 × 2560 open gate **plus XAVC S-I 4K** (one more encoder step). The S-I step is not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_5760x3840_si_test.cmd` | The 5.7K test **plus XAVC S-I 4K**. Not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_putback_3840x2560_si.cmd`, `open_gate_putback_5760x3840_si.cmd` | Put the S-I states back without a battery pull | Yes: memory only |
@@ -233,6 +235,42 @@ What was checked for the FX2 in particular, in emulation against the FX2's own c
 **XAVC S-I 4K** (issue #7 found that S-I stops REC at once with the 3840 × 2560 patch, because the encoder step covers only XAVC HS and XAVC S). `open_gate_3840x2560_si_test` and `open_gate_5760x3840_si_test` add one encoder step for XAVC S-I 4K (AVC intra 4:2:2 10-bit): **I19** at 3840 × 2560, **G19** at 5760 × 3840. On the A7 IV the 5.7K S-I state records at 24p; the 3840 × 2560 one was never run there. With the S-I step applied, XAVC HS and XAVC S still record as before.
 
 **Please send** the zipped `windows/camera_private` folder, MediaInfo's size, frame rate and bit rate for a clip, and what the rear screen showed.
+
+## 5.7K at 29.97p (NTSC only): NOT YET RUN ON AN FX2 (offline-emulated only)
+
+`open_gate_5760x3840_2997_test` is the 5.7K state for NTSC's 30p (29.97p), in XAVC S 4K (the FX2's XAVC HS 4K has no 30p). **No camera has run it.** Everything known about it comes from the firmware files and from emulation on a computer, so treat it as an experiment.
+
+**The risk, in plain words.** Open gate reads more sensor rows than the camera's own 4K, and at 29.97p there is less time per frame than at 24p or 25p. The read-out leaves about 18 of the frame's 2400 line periods free (a quarter of a millisecond), far less than any of the camera's own modes. If that is too little:
+- the picture may be cut, torn or black, most likely at the bottom;
+- the camera may stop recording, or restart by itself on MOVIE or at REC.
+
+The encoder also has about 20% more to do than at 25p, so frames may be dropped or doubled. It is all in memory: **pulling the battery for 10 seconds restores stock.** Do not use it for anything you cannot shoot again.
+
+| Step | Put back | What |
+|---|---|---|
+| L13 | L14 | the raw write buffer (as for the other states) |
+| **NP5** (`og57n880n_fx2_v1`) | NP6 | the sensor: the PAL 5.7K step (J5) for an NTSC camera. An NTSC FX2's 4K 29.97p runs the same drive mode, 0x880, as a PAL one's 25p: read from the firmware files, and confirmed on one camera (2026-12-14: a dump on MOVIE at XAVC S 4K 30p shows mode 0x880, and that camera's 0x880 record matches NP5's stock bytes at all 31 places NP5 checks) |
+| K16 | K17 | the output size 5760 × 3840 (as for 5.7K) |
+| **NP19** (`ogfile57r300m1n_fx2_v1`) | NP20 | the encoder: the 5.7K step (K19) and the 29.97p record settings |
+| S16 | S17 | the rear screen at 3:2 |
+
+**How to run it**
+
+1. In the menu: NTSC/PAL Selector NTSC, XAVC S 4K at **30p**, 100M 4:2:0 8-bit for the first take. SteadyShot Off, APS-C/Super 35 Off, S&Q, Proxy and variable frame rate (VFR) off: on a PAL FX2 with 5.7K applied, VFR on restarted the camera at REC (issue #29). Set this **first**: once the state is applied, use no other frame rate.
+2. **First, a read-only look at the stock camera. Do not skip it** (one camera has shown mode 0x880 so far; yours should too). On a stock camera, switch to MOVIE, wait a few seconds, connect and run `dump_info`. Its `resize view` line must end in `mode 0x880`. **If it shows another mode, or no line at all, stop and send the folder:** then this test is built for the wrong mode.
+3. Switch to STILL, pull the battery for 10 seconds, put it back and switch on.
+4. Run `check_readonly`: VERDICT READY, and "camera set to: NTSC".
+5. Run `open_gate_5760x3840_2997_test`. The read-only check runs first in the same connection, and nothing is written unless it says READY for an NTSC camera. On a camera set to PAL it stops and says so; the sensor step refuses there too.
+6. Set MOVIE, look at the screen, record **5 seconds**, stop, and wait until the card is done. Use a V90 SD card or CFexpress Type A.
+7. To finish: battery out for 10 seconds, or `open_gate_putback_5760x3840_2997` from STILL. Not `open_gate_putback_5760x3840`: that one reports DONE here but leaves part of this state applied.
+
+**What the read-only check shows while it is applied:** "sensor side in place: NP5", and the encoder side as "K19 or NP19": the check cannot tell those two apart, because they are alike at every place it reads. VERDICT NOT READY is normal then, as with every 5.7K state.
+
+**Please report, also if it fails:**
+- the check folder: the zipped `windows/camera_private` (after a restart by itself: switch to STILL, `dump_info`, and only then the battery pull);
+- the clip's MediaInfo: size (5760 × 3840 expected), frame rate (29.970 expected), bit rate, and the record setting you chose;
+- whether the frame is whole: all of the picture, with no black, torn or garbage band;
+- dropped or duplicated frames: step through a few seconds of a moving shot, and compare the clip's length with a clock.
 
 ## The De-Squeeze Display menu (kit 1.0, 2026-11-29; works on a PAL FX2, issue #21)
 
@@ -420,4 +458,4 @@ Everything below is in the desktop window, in the phone app and as launchers. Co
 - **XAVC S-I 4K recorded as HEVC, I pictures only**: `open_gate_3840x2560_si_hevc_test`, `open_gate_5760x3840_si_hevc_test` and put backs (`--si-hevc` on `og2560si` / `og57si`). The A7 IV's 5.7K one ran (24p). **Not yet run on an FX2.**
 - **Viewfinder at 3:2** (pull request 23, ran on a PAL FX2): `--evf32` after the screen step (E16; E17 puts it back). Not together with the De-Squeeze Display menu.
 
-**30p is not set up.** Please report what ran, with the camera_private folders.
+**30p is not set up**, apart from the untested NTSC 5.7K test ("5.7K at 29.97p" above). Please report what ran, with the camera_private folders.

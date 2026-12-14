@@ -122,6 +122,14 @@ for L in 19 20; do
   "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfile69_fx2_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_CF$L.so"
 done
 for N in C5 C6 CP5 CP6 C16 C17 C19 C20 CF19 CF20; do echo "$(sha256sum "$H/libJit_fx2_$N.so" | cut -d' ' -f1) $(stat -c %s "$H/libJit_fx2_$N.so") $N (6.9K)"; done
+# 5.7K at 29.97p on NTSC: NP5/NP6 = og57n880n_fx2_v1 (J5 with the stored record of the 60 Hz table), NP19/NP20 = ogfile57r300m1n_fx2_v1 (K19 and the
+# 29.97p descriptors). Built with zig 0.13.0, which also rebuilds the pinned J5, K19 and others byte for byte from this readcheck.c.
+for L in 5 6; do
+  "${CC[@]}" -DLEVEL=$L '-DSITES_H="expected_sites_og57n880n_fx2_v1.h"' '-DDESIGN_LABEL="og57n880n_fx2_v1"' -DIMAGER=0x1750860UL -DCTRL_DRVPARAM=0x6acU -DREC=0x170U \
+    readcheck.c "$SEN" -o "$H/libJit_fx2_NP$L.so"
+done
+for L in 19 20; do "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfile57r300m1n_fx2_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_NP$L.so"; done
+for N in NP5 NP6 NP19 NP20; do echo "$(sha256sum "$H/libJit_fx2_$N.so" | cut -d' ' -f1) $(stat -c %s "$H/libJit_fx2_$N.so") $N (5.7K at 29.97p)"; done
 cd "$H"
 # Pull request 19 of the public repo (merged 2026-11-29): HEVC at 25p on PAL (../hevc25p.md). rdhevc.c / s25hevc.c include fx2read.c (built
 # with FX2READ_NO_CTOR) and change one instruction of appFw.so's code; -DHS_MODE=1 applies, 0 puts back. They rebuild byte for byte (2026-11-29).
