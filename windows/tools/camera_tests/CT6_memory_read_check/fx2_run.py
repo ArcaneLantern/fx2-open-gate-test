@@ -13,12 +13,15 @@ the state the power switch leaves (coprocessor stock, main processor still holdi
   python fx2_run.py dump  --dry-run | --selftest
   python fx2_run.py check --go --firmware-shown 1.01
   python fx2_run.py dump  --go --firmware-shown 1.01 [--clear-result SHA256]
+  python fx2_run.py backup --dry-run | --selftest | --go --firmware-shown 1.01
   (write steps: through fx2_apply.py only)
 
   check   identity of the camera's software and what every site of the open-gate designs holds now: READY / NOT READY
           (the screen step's words are reported as well, not counted: it is optional)
   dump    the same, plus kernel and memory facts, the coprocessor's logs and some of its tables (sensor registers, stored
           records, the scaler's state, the memory manager's records, the display: panel type, fit word, frame tables, de-squeeze words)
+  backup  a copy of the camera's settings backup /setting/Backup.bin (for the FX2 emulator), saved as Backup.bin in the session
+          folder with its SHA-256. It holds the camera's serial number, MAC addresses, Wi-Fi password and names: never share it
 
 Both read-only libraries only read. Each creates one file, its result, on the camera's RAM disk; this script fetches it. The
 library is written to the camera's service partition, loaded once, and deleted again in the same session.
@@ -48,12 +51,14 @@ import ct6_level1_run as R  # noqa: E402
 FIRMWARE, MODEL, BUILD = "1.01", "ILME-FX2", "fx2_101"
 S3 = HERE / "helper_fx2"                       # this kit's folder (the name S3 is kept from s3_run.py)
 PINS = {"check": ("libJit_fx2_check.so", "a5bfb54714b684ada9e24076be1a007f77c2caa1b058c89c34d07984760c87cb"),      # fx2read_v5 (2026-11-27, fifth kit: PAL sites)
-        "dump": ("libJit_fx2_dump.so", "8ad8e1ff4a341ab2b8ce2118d0ad6a17076d72b3aaa8be33e025cf6159f48345")}
+        "dump": ("libJit_fx2_dump.so", "8ad8e1ff4a341ab2b8ce2118d0ad6a17076d72b3aaa8be33e025cf6159f48345"),
+        # 2026-12-12: fx2read.c -DDUMP=11, the proc files and identity of the check, then /setting/Backup.bin opened read-only; no site read
+        "backup": ("libJit_fx2_backup.so", "0d740d699052e1591905a5ee026bc1b2870232333e4785a54eba66bbe389c2fb")}
 # fx2read_v4 (fourth kit, ran on two FX2s 2026-11-26): check 97516ead..., dump f4cb345a...
 # fx2read_v3 (third kit, ran on the tester's FX2 2026-11-26): check 696c9be6..., dump 6a234dde...
 # fx2read_v2 (second kit, ran on the tester's FX2 2026-11-26): check 9dd469a2..., dump 1f51dc2a...
 # the first kit's read helper (fx2read_v1, 2026-11-25; ran on the first tester's FX2): check e3838945..., dump 5008ec3a...
-LEVELS = {"check": 101, "dump": 102}              # numbers outside the A7 IV runner's own levels: none of its level-specific code runs
+LEVELS = {"check": 101, "dump": 102, "backup": 103}              # numbers outside the A7 IV runner's own levels: none of its level-specific code runs
 # THE WRITE STEPS. Each is one library built from the A7 IV helper's write code with this camera's tables (helper_fx2/build_fx2_write.sh).
 # They change the running camera's memory until a cold boot. They are run through fx2_apply.py, never by a launcher of the read-only kit,
 # and the libraries are not in the published kit unless it was published with --include-write.
@@ -248,10 +253,39 @@ def expected():
 
 # ------------------------------------------------------------ reading a result
 
+BACKUP_HEAD = b"== file /setting/Backup.bin\n"
+
+
+def backup_file(data):
+    """(facts, the file's bytes or None, the result without them) for a backup result. The bytes are whole only if the "== end N bytes"
+    line starts exactly N bytes after the header line: the file may hold anything, the result's own markers included, and a cut-off or
+    failed read puts a "!!" line there instead. The rest is what the other facts are read from, so no piece of the file reaches them."""
+    import hashlib
+    at = data.find(BACKUP_HEAD)
+    if at < 0:
+        return {"found": False, "complete": False, "problem": "the result has no Backup.bin section"}, None, data
+    start = at + len(BACKUP_HEAD)
+    if data.startswith(b"!! ", start):
+        line = data[start:data.find(b"\n", start)].decode("ascii", "replace")
+        return {"found": True, "complete": False, "problem": line}, None, data
+    for m in re.finditer(rb"\n== end (\d+) bytes\n", data[start:]):
+        n = int(m.group(1))
+        if m.start() == n:
+            blob = data[start:start + n]
+            return {"found": True, "complete": True, "bytes": n, "sha256": hashlib.sha256(blob).hexdigest()}, blob, data[:start] + data[start + n:]
+    tail = data.rfind(b"\n== summary\n", start)
+    return ({"found": True, "complete": False, "problem": "the copy is not whole (cut off at the cap or a read failed): not saved"}, None,
+            data[:start] + (data[tail:] if tail >= 0 else b""))
+
+
 def check_result(data):
     """The facts of a result file. Keys the A7 IV runner prints, plus this helper's own under "s3"."""
     if WHICH in WRITE_STEPS:
         return write_result(data)
+    full, backup = data, None
+    if WHICH == "backup":
+        backup = backup_file(data)
+        data = backup[2]
     text = data.decode("utf8", "replace")
     lines = text.split("\n")
     head = lines[0] if lines else ""
@@ -296,9 +330,12 @@ def check_result(data):
             info = rd[next(iter(states))]
             rv.update(records_in_place=info["design"], first_scaler_by_records=info["first_scaler"], sizes_agree=rv["first_scaler"] == info["first_scaler"])
     import hashlib
-    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": head.startswith("fx2read ") and "ILME-FX2 1.01" in head, "euid": "not read",
-            "sections": [ln for ln in lines if ln.startswith("== ")], "problems": len(s3["problem_lines"]), "complete": "== done" in lines[-3:],
-            "s3": s3, "_pages": pages}
+    facts = {"bytes": len(full), "sha256": hashlib.sha256(full).hexdigest(), "header_ok": head.startswith("fx2read ") and "ILME-FX2 1.01" in head, "euid": "not read",
+             "sections": [ln for ln in lines if ln.startswith("== ")], "problems": len(s3["problem_lines"]), "complete": "== done" in lines[-3:],
+             "s3": s3, "_pages": pages}
+    if backup:
+        s3["backup_file"], facts["_backup"] = backup[0], backup[1]
+    return facts
 
 
 def decode_pages(pages):
@@ -544,12 +581,22 @@ def run_helper(data):
     try:
         import emu_fx2
     except Exception:
+        if WHICH == "backup":
+            fake = fake_backup()
+            return (b"fx2read fx2read_v5 backup file dump for ILME-FX2 1.01; read-only\n== file /proc/version\nLinux (simulated)\n\n== end 18 bytes\n"
+                    + BACKUP_HEAD + fake + b"\n== end %d bytes\n== summary\nVERDICT READY (canned)\n== done\n" % len(fake)), "canned"
         text = "fx2read fx2read_v5 %s for ILME-FX2 1.01; read-only\n== file /proc/version\nLinux (simulated)\n\n== end 18 bytes\n== summary\nVERDICT READY (canned)\n== done\n" % WHICH
         return text.encode(), "canned"
-    r, text = emu_fx2.run(bytes(data))
+    r, text = emu_fx2.run(bytes(data), **({"backup": fake_backup()} if WHICH == "backup" else {}))
     if r.bad:
         raise AssertionError("the emulated helper stopped: %s" % r.bad)
-    return text.encode(), "emulated"
+    return (r.writes.get("/tmp_wbshd/readcheck_result.txt", b"") if WHICH == "backup" else text.encode()), "emulated"   # the raw bytes: the copy is binary
+
+
+def fake_backup(n=2600000):
+    """A made-up /setting/Backup.bin for the self-test (never a camera's): longer than the old 2 MB cap, the result's markers inside."""
+    unit = b"FAKE Backup.bin, self-test only\n== end 5 bytes\n!! not a problem line\n== file /x\n" + bytes(range(256))
+    return (unit * (n // len(unit) + 1))[:n]
 
 
 def make_sim(lib, files=None, fault=None):
@@ -594,7 +641,17 @@ def selftest(lib):
         check(f.get("ok") and r["result"]["header_ok"], "normal run: the step's result is read as DONE")
     else:
         check(f.get("ready") and not f.get("identity_differs"), "normal run: the %s helper reports a stock 1.01 camera as READY" % sim.how)
-    if sim.how == "emulated":
+    if WHICH == "backup":
+        bf = f.get("backup_file", {})
+        check(bf.get("complete") and bf.get("bytes") == len(fake_backup()) and bf.get("sha256") == c.sha256(fake_backup()) and r["result"].get("_backup") == fake_backup(),
+              "backup: the whole made-up Backup.bin (%d bytes, more than the old 2 MB cap) is read back, with its SHA-256" % len(fake_backup()))
+        check(not any("FAKE" in x or "not a problem" in x or "/x" in x for x in r["result"]["sections"] + f["problem_lines"] + [f["verdict"]]),
+              "backup: no piece of the file reaches the facts (sections, problem lines, verdict) the manifest keeps")
+        blob = fake_backup()
+        res = BACKUP_HEAD + blob + b"\n!! truncated at %d bytes\n\n== end %d bytes\n== summary\nVERDICT READY\n== done\n" % (len(blob), len(blob))
+        check(backup_file(res)[1] is None and backup_file(b"x\n" + BACKUP_HEAD + b"!! open failed -2\n== summary\n")[0]["problem"] == "!! open failed -2"
+              and backup_file(BACKUP_HEAD + b"\n== end 0 bytes\n")[1] == b"", "backup: a cut-off copy or a failed open is not saved as Backup.bin; an empty file is")
+    if sim.how == "emulated" and WHICH != "backup":
         want_sites = [x for x in expected()["cp_sites"] if not (WHICH == "dump" and x.get("check_only")) and WHICH not in APP_CODE_STEPS]     # v5: pal_* in the check only
         check(len(f["coprocessor_sites"]) == len(want_sites) and f["avcam_stock"] == 101 and len(f["libmpr_sites"]) == expected()["lm_sites"] == 6,
               "normal run: every coprocessor site, 6 libmpr (4 rows, 2 MP4 header heights) and 101 av-cam sites are reported")
@@ -773,6 +830,19 @@ def camera_state(f):
 
 def report(session, facts, which):
     f = facts["s3"]
+    if which == "backup":
+        bf = f.get("backup_file", {})
+        lines = ["FX2 1.01 backup, %s" % time.strftime("%Y-%m-%d %H:%M:%S"), f["header"], f["verdict"],
+                 "identity: %d same, %d differ" % (f["identity_same"], f["identity_differs"]),
+                 "Backup.bin: %d bytes, SHA-256 %s, saved next to this report" % (bf["bytes"], bf["sha256"]) if bf.get("complete") else
+                 "Backup.bin: NOT saved: %s" % bf.get("problem"),
+                 "PRIVATE: Backup.bin (and readcheck_result.txt, which holds it too) carries the camera's serial number, MAC addresses, Wi-Fi "
+                 "password and names. Keep this folder to yourself: never send it, zip it with others or attach it to an issue."]
+        lines += ["problem lines:"] + ["  " + ln for ln in f["problem_lines"]] if f["problem_lines"] else ["no problem lines"]
+        session.save_bytes("fx2_report.txt", ("\n".join(lines) + "\n").encode())
+        for ln in lines:
+            session.say(ln)
+        return
     if which in WRITE_STEPS:
         lines = ["FX2 1.01 step %s: %s" % (which, f["what"]), "OUTCOME: %s" % f["outcome"], str(f["outcome_line"])] + ["  " + ln for ln in f["problem_lines"]]
         session.save_bytes("fx2_report.txt", ("\n".join(lines) + "\n").encode())
@@ -961,10 +1031,16 @@ def main():
                 pages = facts.pop("_pages", {})
                 for addr, (name, blob) in sorted(pages.items()):
                     session.save_bytes("cp_%s_%08x.bin" % (name, addr), blob)
+                backup = facts.pop("_backup", None)
+                if backup is not None:
+                    session.save_bytes("Backup.bin", backup)
                 report(session, facts, a.which)
         finally:
             time.sleep(3)
             c.print_pnp(session, "after the stop request")
+            if a.which == "backup":                 # the log keeps the first 12 bytes of every USB read: here, pieces of Backup.bin
+                for e in session.events:
+                    e.pop("head", None)
             out = session.results.get("ct6", {})
             print("Library sent: %s. On the camera now: %s." % (
                 "yes" if out.get("library_sent") else "no",
@@ -973,6 +1049,8 @@ def main():
                 print("This was a WRITE step. A cold boot (battery out for 10 seconds) undoes everything written. The power switch alone does NOT: on the FX2 it puts the image processor's steps back but keeps the encoder step (L19), a mixed state not to record in (GitHub issue 5). Keep the camera on between steps; to undo, use the putback or take the battery out.")
             else:
                 print("Nothing on the camera was changed. Unplug and replug the USB cable before another run; a cold boot (battery out) clears the result file.")
+                if a.which == "backup":
+                    print("This folder holds Backup.bin, the camera's private settings (serial number, MAC addresses, Wi-Fi password, names). Do not send it to anyone.")
 
 
 if __name__ == "__main__":

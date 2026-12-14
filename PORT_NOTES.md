@@ -532,6 +532,22 @@ Library pins (fx2read_v1, 2026-11-25):
 
 Full hashes are in `fx2_run.py`. A result belongs to this kit only if its header says `fx2read_v1` and each step's manifest names these libraries.
 
+## The settings backup copy (2026-12-12)
+
+`fx2_run.py backup` (launchers `backup_dump`) runs `fx2read.c` built with `-DDUMP=11`, library `libJit_fx2_backup.so`
+(`0d740d69…`). It reads the check's `/proc` files and identity libraries, then `/setting/Backup.bin` (opened `O_RDONLY`), into the
+usual result file; no coprocessor transfer, no `/dev/mem`, no site read. The PC saves the file as `Backup.bin` with its SHA-256, takes
+it as whole only if the `== end N bytes` line follows exactly N bytes after the header, and keeps no piece of it in the manifest,
+the report or the session log (the log's 12-byte USB read heads are dropped for this run). The file holds the owner's serial number,
+MAC addresses, Wi-Fi password and names.
+
+- **Caps.** `copy_file` stops at its cap with a "truncated" line; `put()` drops everything past `TOTAL_CAP` with no mark. A file of
+  about 2.5 MB was seen, and a first build's 2 MB cap cut it. The file cap is now 4 MB and `TOTAL_CAP` 5 MB,
+  which holds the seven `/proc` files and the maps at their own caps (832 KB) as well. A file of exactly 4 MB or more is reported cut off.
+- **Checked:** the check, dump and the HEVC code steps rebuild byte for byte from the changed source (zig 0.13.0); emulation (a stand-in
+  harness) shows the opened paths, no import call and whole copies up to 4 MB − 1; a result of more than 2 MB came back from an FX2 in one
+  read with the earlier build. **Ran on a camera (2026-12-14):** one FX2 1.01 (PAL) answered with a complete 2,607,888-byte result in one connection, the whole 2,509,712-byte Backup.bin in it. **Not known:** the largest Backup.bin size on other cameras or settings.
+
 ## Not known yet
 
 - **The PAL steps on a camera:** answered (issue #5): they work.
