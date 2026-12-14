@@ -343,6 +343,59 @@
     "--si-hevc"
    ],
    "text": "Put back open_gate_5760x3840_si_hevc_test without a cold boot."
+  },
+  {
+   "name": "Video NR off (3DNR + Spatial NR)",
+   "args": [
+    "nr-off"
+   ],
+   "text": "Disable temporal 3DNR (nrvoff_fx2_v1, NV16) and spatial NR (nrsoff_fx2_v1, Y16) in coprocessor RAM. Memory only; cold boot returns to stock. OFFLINE-EMULATED ONLY — NOT YET TESTED ON PHYSICAL HARDWARE."
+  },
+  {
+   "name": "Put back video NR",
+   "args": [
+    "nr-putback"
+   ],
+   "text": "Restore temporal 3DNR (NV17) and spatial NR (Y17) to stock bytes without a cold boot."
+  },
+  {
+   "name": "Video NR off all (3DNR + Spatial NR + LIM28)",
+   "args": [
+    "nr-off",
+    "--nr-off",
+    "--lim28-off"
+   ],
+   "text": "Disable temporal 3DNR (NV16), spatial NR (CAMNR), and high-ISO LIM28 clamping limiter (YL16) in coprocessor RAM. Memory only; cold boot returns to stock. OFFLINE-EMULATED ONLY — NOT YET TESTED ON PHYSICAL HARDWARE."
+  },
+  {
+   "name": "Put back video NR all",
+   "args": [
+    "nr-putback",
+    "--nr-off",
+    "--lim28-off"
+   ],
+   "text": "Restore temporal 3DNR (NV17), spatial NR, and LIM28 limiter (YL17) to stock bytes without a cold boot."
+  },
+  {
+   "name": "Third-party battery % (offline-emulated)",
+   "args": [
+    "battpct"
+   ],
+   "text": "OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE. Standalone RAM-only step BP37 (battpct_fx2_v1): unlocks percentage display and skips repeated caution #0x462 for non-InfoLITHIUM batteries (13 sites + 7 guards in appFw.so). Cold boot (battery out 10s) restores stock."
+  },
+  {
+   "name": "Put back third-party battery %",
+   "args": [
+    "battpct-putback"
+   ],
+   "text": "Put back battpct_fx2_v1 (BP38): restores stock battery % suppression and #0x462 caution read in appFw.so."
+  },
+  {
+   "name": "Third-party battery % check",
+   "args": [
+    "battpct-check"
+   ],
+   "text": "Read-only (BP36, battpct_fx2_v1): report whether the 13 battpct sites and 7 guards in appFw.so hold stock or applied bytes."
   }
  ],
  "choices": [
@@ -423,11 +476,48 @@
    ],
    "default": false,
    "text": "The old way: each step in its own USB connection, with an unplug and replug of the cable in between (the newest saved check must say READY). Off: the read-only check and every step in ONE connection, as fx2_batch.py sends them."
+  },
+  {
+   "name": "Temporal NR off (3DNR)",
+   "args": [
+    "--nrv-off"
+   ],
+   "default": false,
+   "text": "Combine temporal 3DNR bypass (NV16/NV17, nrvoff_fx2_v1) with apply/putback or nr-off/nr-putback. OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE."
+  },
+  {
+   "name": "Spatial NR off (CamNrs)",
+   "args": [
+    "--nrs-off"
+   ],
+   "default": false,
+   "text": "Combine spatial NR bypass (Y16/Y17 nrsoff_fx2_v1, or YL16/YL17 with --lim28-off) with apply/putback or nr-off/nr-putback. OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE."
+  },
+  {
+   "name": "High-ISO limiter off (LIM28)",
+   "args": [
+    "--lim28-off"
+   ],
+   "default": false,
+   "text": "Combine high-ISO LIM28 spatial clamping bypass (LM16/LM17 lim28off_fx2_v1, or YL16/YL17 with --nrs-off/--nr-off) with apply/putback or nr-off/nr-putback. OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE."
+  },
+  {
+   "name": "Third-party battery % display",
+   "args": [
+    "--batt-pct"
+   ],
+   "default": false,
+   "text": "With apply/open-gate: add BP37 (battpct_fx2_v1), showing battery percentage and skipping repeated caution #0x462 for non-InfoLITHIUM batteries (13 sites in appFw.so). With putback: put back BP38 first. OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE."
   }
  ],
  "extra": [
   "--no-screen",
-  "--no-meta"
+  "--no-meta",
+  "--batt-pct",
+  "--nr-off",
+  "--nrv-off",
+  "--nrs-off",
+  "--lim28-off"
  ],
  "modes": [
   {

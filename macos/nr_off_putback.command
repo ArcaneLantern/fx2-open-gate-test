@@ -1,0 +1,7 @@
+#!/bin/bash
+# FX2 (firmware 1.01): restore temporal 3DNR (NV17) and spatial NR (Y17) to stock.
+cd "$(dirname "$0")" || exit 1
+VERSION="1.1"
+printf '\033]0;%s\007' "FX2 nr off putback - kit $VERSION"
+echo "==== FX2 nr off putback, kit $VERSION ===="
+exec "$PWD/run.sh" apply nr-putback "$@"

@@ -1,0 +1,44 @@
+{
+ "schema_version": 1,
+ "design": "nrslim28off_fx2_v1",
+ "build": "fx2_101",
+ "camera": "ILME-FX2 (FX2), firmware 1.01",
+ "kind": "ram_words",
+ "title": "Spatial NR (CamNrOnOff) + high-ISO LIM28 bypass together on shared 32-bit flag word (volatile RAM)",
+ "status": "OFFLINE-EMULATED ONLY \u2014 NOT YET TESTED ON PHYSICAL HARDWARE",
+ "persistent_writes": false,
+ "artifact_sha256": {
+  "cpapp-b.bin": "eba723db657117a36d9593dacf640840aca893c0d6ee5d728de9d1996b8c5e29"
+ },
+ "sites": [
+  {
+   "ram_address": "0x1f43380",
+   "old": "00000000",
+   "new": "00010001",
+   "note": "CAMNR byte (+1 = 0x1f43381) = 1 and LIM28 byte (+3 = 0x1f43383) = 1 on shared 32-bit BSS word 0x1f43380"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0x9a8164",
+   "bytes": "43f2f016c0f2f416",
+   "note": "MOVW/MOVT r6 = 0x1f431f0 in picture calculation 0x9a8142"
+  },
+  {
+   "ram_address": "0x3b9e44",
+   "bytes": "d5e0069991f89111",
+   "note": "CAMNRS::job_YC_CalcParam reading [r1, #0x191] (CamNrOnOff)"
+  },
+  {
+   "ram_address": "0x3c4ae8",
+   "bytes": "9af89311012908bf0020",
+   "note": "LIM28 gate: ldrb.w r1,[sl,#0x193]; cmp r1,#1; it eq; moveq r0,#0"
+  },
+  {
+   "ram_address": "0x1f43384",
+   "bytes": "00000000",
+   "note": "adjacent BSS word after CAMNR/LIM28 flag word"
+  }
+ ],
+ "restore": "put back word to 00000000, or a cold boot (battery out for 10 seconds)"
+}
