@@ -166,7 +166,7 @@ What they do to the camera: they switch it to service mode, write one small prog
 ## The settings backup copy (for the FX2 emulator)
 
 `windows/backup_dump.cmd` (macOS: `macos/backup_dump.command`) copies one file from the camera, `/setting/Backup.bin`, the camera's
-settings backup. The FX2 emulator needs it to start the camera's software (see [the emulator's documentation](https://github.com/AlphaPrism-dev/emulators/tree/main/emulators/qemu-fx2), pull request pending).
+settings backup. The FX2 emulator needs it to start the camera's software (see [the emulator's documentation](https://github.com/AlphaPrism-dev/emulators/tree/main/emulators/qemu-fx2)).
 
 - **Read-only.** It runs like `check_readonly`: one program file is written to the service partition, loaded once and deleted in the same
   session. The program reads the same `/proc` files and libraries as the check, then opens `/setting/Backup.bin` for reading only, and
