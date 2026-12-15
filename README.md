@@ -61,6 +61,7 @@
 | Launcher | What it does | Writes to the camera? |
 |---|---|---|
 | `check_readonly.cmd` | Confirms the camera runs the 1.01 software the port was made from and reads what every patch site holds. Verdict READY / NOT READY | No |
+| `backup_dump.cmd` | Copies the camera's settings backup `/setting/Backup.bin` for the FX2 emulator. **Private file**: see "The settings backup copy" | No |
 | `dump_info.cmd` | The same, plus facts for the port: memory map, the camera's own logs, sensor register state, internal tables, the memory manager's records, the display (panel type, fit word, frame tables, de-squeeze words) | No |
 | `open_gate_apply.cmd` | Applies the A7 IV's default state in five steps: raw write buffer, sensor, output size, encoder (with the MP4 headers), then the rear screen at 3:2 with De-Squeeze Display set for it. **Crashes on MOVIE entry on the FX2: use `open_gate_squeezed.cmd` or the fourth kit's tests** | **Yes: memory only** |
 | `open_gate_apply_no_screen.cmd` | Only the four open-gate steps | **Yes: memory only** |
@@ -111,7 +112,7 @@ The macOS kit is the A7 IV kit's macOS port, carried over unchanged apart from t
 
 1. Python 3.9 or later: the one macOS offers with the Xcode Command Line Tools (run `xcode-select --install` in Terminal) works, or install it from python.org.
 2. Double-click `macos/setup.command`. It sets up Python and the USB library the scripts use. No Homebrew and no driver are needed.
-3. Each Windows launcher has a macOS twin with the same name: `macos/check_readonly.command`, `dump_info.command`, `open_gate_apply.command`, `open_gate_apply_no_screen.command`, `open_gate_apply_no_meta.command`, `open_gate_putback.command`, `screen_putback.command`, `test1_fullheight_band.command`, `test2_squeeze_only.command`, `test3_output_size.command`, `test4_output_size_encoder.command`, `open_gate_squeezed.command`, `test5_real_rows.command`, `test6_real_rows_output_size.command`, `open_gate_3840x2560_test.command`, `open_gate_3840x2560_pal.command`, `open_gate_squeezed_pal.command`, `open_gate_putback_3840x2560.command`, `open_gate_5760x3840_test.command`, `open_gate_5760x3840_pal.command`, `open_gate_putback_5760x3840.command`, `open_gate_3840x2560_si_test.command`, `open_gate_5760x3840_si_test.command`, `open_gate_putback_3840x2560_si.command`, `open_gate_putback_5760x3840_si.command`, `test7_frontend_hold.command`, `open_gate_3840x2560_dsq_menu.command`, `open_gate_putback_3840x2560_dsq_menu.command`. Everything below that says `.cmd` works the same with the `.command` file. (The first FX2 tester ran the macOS launchers: they work.)
+3. Each Windows launcher has a macOS twin with the same name: `macos/check_readonly.command`, `dump_info.command`, `backup_dump.command`, `open_gate_apply.command`, `open_gate_apply_no_screen.command`, `open_gate_apply_no_meta.command`, `open_gate_putback.command`, `screen_putback.command`, `test1_fullheight_band.command`, `test2_squeeze_only.command`, `test3_output_size.command`, `test4_output_size_encoder.command`, `open_gate_squeezed.command`, `test5_real_rows.command`, `test6_real_rows_output_size.command`, `open_gate_3840x2560_test.command`, `open_gate_3840x2560_pal.command`, `open_gate_squeezed_pal.command`, `open_gate_putback_3840x2560.command`, `open_gate_5760x3840_test.command`, `open_gate_5760x3840_pal.command`, `open_gate_putback_5760x3840.command`, `open_gate_3840x2560_si_test.command`, `open_gate_5760x3840_si_test.command`, `open_gate_putback_3840x2560_si.command`, `open_gate_putback_5760x3840_si.command`, `test7_frontend_hold.command`, `open_gate_3840x2560_dsq_menu.command`, `open_gate_putback_3840x2560_dsq_menu.command`. Everything below that says `.cmd` works the same with the `.command` file. (The first FX2 tester ran the macOS launchers: they work.)
 
 **Quit Lightroom, Photos and Image Capture before you run the kit.** They take hold of the camera's card; Lightroom froze a tester's FX2 on "Accessing".
 
@@ -161,6 +162,23 @@ Each launcher asks for the firmware version the menu shows. Each run makes a new
 - **Dump of the 4K state:** set File Format XAVC S 4K (or XAVC HS 4K) at 24p, S&Q off, APS-C/Super 35 off. Set MOVIE, record a few seconds, stop. **Stay on MOVIE**, connect, run `dump_info.cmd`.
 
 What they do to the camera: they switch it to service mode, write one small program file to the service partition, which the camera loads once, and delete that file again in the same session. The program only reads and creates one file, its report, on the camera's RAM disk. Its source is `windows/tools/camera_tests/CT6_memory_read_check/helper_fx2/fx2read.c`.
+
+## The settings backup copy (for the FX2 emulator)
+
+`windows/backup_dump.cmd` (macOS: `macos/backup_dump.command`) copies one file from the camera, `/setting/Backup.bin`, the camera's
+settings backup. The FX2 emulator needs it to start the camera's software (see [the emulator's documentation](https://github.com/AlphaPrism-dev/emulators/tree/main/emulators/qemu-fx2)).
+
+- **Read-only.** It runs like `check_readonly`: one program file is written to the service partition, loaded once and deleted in the same
+  session. The program reads the same `/proc` files and libraries as the check, then opens `/setting/Backup.bin` for reading only, and
+  writes nothing but its report on the RAM disk. It makes no coprocessor read and does not open `/dev/mem`. Nothing in the camera's
+  memory or settings is changed. Source: `fx2read.c`, built with `build_fx2.sh backup` (`-DDUMP=11`).
+- **What you get.** In the new folder in `windows/camera_private`: `Backup.bin` (the whole file, up to 4 MB) and `fx2_report.txt` with its
+  size and SHA-256. If the copy is not whole, the report says so and no `Backup.bin` is written.
+- **The file is private. Never share it.** `Backup.bin` holds the camera's serial number, its MAC addresses, the Wi-Fi password and the
+  names set in the camera. `readcheck_result.txt` in the same folder holds the same bytes. Do not zip that folder with others, do not send
+  it to anyone and never attach it to a GitHub issue. Keep it for the emulator on your own computer.
+- Camera on STILL, USB in (Mass Storage), then run the launcher. Not yet run on an FX2 in this form: an earlier build that stopped at
+  2 MB ran on one FX2 1.01 and copied the file correctly up to that cap.
 
 ## The diagnostic tests
 

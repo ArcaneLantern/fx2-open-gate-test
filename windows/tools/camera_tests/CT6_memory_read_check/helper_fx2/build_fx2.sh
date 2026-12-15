@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the FX2 read-only helper. usage: build_fx2.sh check|dump <out file>
+# Build the FX2 read-only helper. usage: build_fx2.sh check|dump|backup <out file>
 # Same pinned flags as helper/rebuild.sh and helper_s3/build_s3.sh; linked against the FX2 1.01 libsencore.so for its three imports.
 set -e
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -8,7 +8,8 @@ cd "$H"
 case "$1" in
   check) D=0 ;;
   dump) D=1 ;;
-  *) echo "usage: build_fx2.sh check|dump <out>"; exit 2 ;;
+  backup) D=11 ;;
+  *) echo "usage: build_fx2.sh check|dump|backup <out>"; exit 2 ;;
 esac
 ../../../work/venv_zig/Scripts/python.exe -m ziglang cc -target aarch64-linux-gnu -std=gnu11 -O1 -Wall -Wextra -Werror -fPIC -shared -nostdlib -ffreestanding \
   -fno-stack-protector -fno-builtin -fno-asynchronous-unwind-tables -Wl,-soname,libJit.so -Wl,--no-undefined -Wl,-z,now -g0 -s -Wl,-z,max-page-size=4096 \
