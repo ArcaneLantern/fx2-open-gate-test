@@ -203,6 +203,16 @@ WRITE_STEPS.update({
     "CF20": ("libJit_fx2_CF20.so", "7b99d24ca74d571eda09abd4274a5898ef375e28f53efca157392866fb52e81f", "put back the encoder-side design ogfile69_fx2_v1"),
 })
 
+# IN-CAMERA PLAYBACK OF 5.7K CLIPS (PORT_NOTES.md, "In-camera playback of 5.7K clips"). PL19 / PL20: modding/designs/play57_fx2_v1.json, one code word of
+# libmpr.so, only on top of K19 (its guards are K19's bytes). PL29 / PL30: modding/designs/play57end_fx2_v1.json, three instructions of av-cam.bin
+# (readcheck.c levels 29 / 30, made for the FX3 kit's playback step), only on top of K19 and PL19. Put back in the order PL30, PL20, K20.
+WRITE_STEPS.update({
+    "PL19": ("libJit_fx2_PL19.so", "da0b1fcfe876612203d752e673b3f8a182c0d2218d240ba0006c712002b56bb1", "apply the playback word play57_fx2_v1 (the player gives a 5760-wide clip the 8K stream type: one word, on top of K19)"),
+    "PL20": ("libJit_fx2_PL20.so", "82154853aa44c32249e25ad685e6e4a1a341c896fb909ab846c19960343c5dc4", "put back the playback word play57_fx2_v1 (before K20)"),
+    "PL29": ("libJit_fx2_PL29.so", "ea235beb1e868951a3def60c7c359991e97a1cd8925cd1404450f74bb2debb00", "apply the end-of-clip step play57end_fx2_v1 (a 5.7K clip may miss one picture's slot before the player raises an error: three instructions, on top of K19 and PL19)"),
+    "PL30": ("libJit_fx2_PL30.so", "2cdc91e36e723e4bf44311f8d07dfc58f3792ba7656d43f127913b4682b4b85c", "put back the end-of-clip step play57end_fx2_v1 (before PL20 and K20)"),
+})
+
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800, "R": 4100, "O": 4200, "C": 4300}[k[0]] + int(step_level(k))
                for k in WRITE_STEPS})

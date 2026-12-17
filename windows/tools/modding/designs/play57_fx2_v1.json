@@ -1,0 +1,97 @@
+{
+ "build": "fx2_101",
+ "camera": "ILME-FX2 (FX2), firmware 1.01",
+ "design": "play57_fx2_v1",
+ "title": "In-camera playback of 10-bit 5760 by 3840 clips: the player gives a 5760-wide clip the stream type it gives a 7680-wide one, so the decoder is started at 7680x4320 instead of 0x0; one step on top of the 5.7K encoder step (K19)",
+ "generated_by": "written for the FX2 (no A7 IV or FX3 design behind it); every byte is compared with the 1.01 files by helper_fx2/gen_fx2_write.py",
+ "status": "applied on one FX2 1.01 (NTSC) on 2026-12-16, on top of K19: a 5760x3840 HEVC 4:2:2 10-bit 23.976p clip of 300 pictures played with sound and ended in an error two pictures before its end (play57end_fx2_v1 is for that). The put back: emulated only",
+ "apply_after": "ogfile57r300m1_fx2_v4",
+ "guards_from": "ogfile57r300m1_fx2_v4",
+ "guards_note": "the guards are compared with the 1.01 files as K19 (ogfile57r300m1_fx2_v4) leaves them, not with the stock files: without K19 the player refuses a 5760-wide clip when it opens it, so the step refuses a camera that does not hold K19's bytes (M19, the --no-meta step, included)",
+ "artifact_sha256": {
+  "libmpr.so": "c749bfaf0bf66421509870458c26ba89599083bdc08f2d6d36c2e8cb30ef2950",
+  "av-cam.bin": "93fc40d6e8f14ce08282287dc9d9d7a3154639d80f820a7b59cf42b14ab30567"
+ },
+ "summary": {
+  "libmpr.so": {
+   "sites": 1,
+   "bytes": 4,
+   "code_sites": 1
+  },
+  "av-cam.bin": {
+   "sites": 0,
+   "bytes": 0,
+   "code_sites": 0
+  }
+ },
+ "while_applied": [
+  "clips 7680 wide lose their stream type (an FX2 does not record any)",
+  "the width alone is compared: a 5760x4224 clip gets the 8K type as well [not tried]",
+  "only 23.976p, 25p and 29.97p have an 8K type; 24.00p, 50p and 60p stay type 0",
+  "8-bit 5.7K clips are not covered: the decoder would lose buffers after a size error",
+  "5.7K clips recorded with --no-meta (header 3840x2160) are not covered"
+ ],
+ "descriptors": [],
+ "patches": [
+  {
+   "binary": "libmpr.so",
+   "kind": "P1-type",
+   "file_off": "0x10ca00",
+   "va": "0x10ca00",
+   "old": "00c08352",
+   "new": "00d08252",
+   "code": true,
+   "note": "XavcsMovieReader's size-and-rate to stream type function (0x10c94c, one caller: 0x1133d0): the width of the 8K types 0x3c (23.976p) and 0x3b (25p, 29.97p), `mov w0, #7680` -> `mov w0, #5760`"
+  }
+ ],
+ "libmpr_code_guards": [
+  {
+   "site": "0x10ca00",
+   "guards": [
+    {
+     "file_off": "0x10c9f0",
+     "bytes": "00080054e0ffff173f04407140020054"
+    },
+    {
+     "file_off": "0x10ca04",
+     "bytes": "3f00006b61fbff547f404671"
+    },
+    {
+     "file_off": "0x10ca10",
+     "bytes": "60010054600a9f52a003a0727f00006b"
+    },
+    {
+     "file_off": "0x10ca20",
+     "bytes": "e0000054803b9f52e002a0727f00006b"
+    },
+    {
+     "file_off": "0x10ca30",
+     "bytes": "8007805200009f1ac0035fd660078052"
+    },
+    {
+     "file_off": "0x1133cc",
+     "bytes": "c13a4079e8a0fd9760fe0039"
+    },
+    {
+     "file_off": "0x221f74",
+     "bytes": "03e08152"
+    },
+    {
+     "file_off": "0x2223b0",
+     "bytes": "00e08152"
+    },
+    {
+     "file_off": "0x2223f4",
+     "bytes": "00e08152"
+    }
+   ]
+  }
+ ],
+ "avcam_guards": [
+  {
+   "file_off": "0x3aaec8",
+   "bytes": "80160000000f000017000000",
+   "note": "K19's clip row (5760, 3840, 23)"
+  }
+ ]
+}
