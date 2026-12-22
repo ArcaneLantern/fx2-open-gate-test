@@ -260,8 +260,8 @@ WRITE_STEPS.update({
     "e16": ("libJit_fx2_ddxc16.so", "daae067b28076612a31bc617b5bc4dba74fba5d5116041b5a7200e0019290eb6", "apply ddxbase_fx2_v1 step 2 (1 single atomic commit word at 0x00950b70; OFFLINE-EMULATED ONLY)"),
     "e17": ("libJit_fx2_ddxc17.so", "f5567aeadfa9b06521a55e5eb1b20a2ef3a211c25e702efc8b615ea814a6951f", "put back ddxbase_fx2_v1 step 1 (1 single atomic commit word at 0x00950b70 back to stock)"),
     # x19 / x20: scoped 3:2 NRT XML sidecar (.rela.dyn cave 0x69dd8 + hook 0x24f7a4) + Long-GOP AVC level fix (0x21ef9c) in libmpr.so (xml3x2_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
-    "x19": ("libJit_fx2_xml19.so", "e35e2c14d1970bb2fa0d0571a8f75b94b00af93224f0905d9369d9230ba455cd", "apply xml3x2_fx2_v1 (scoped 3:2 XML sidecar cave at 0x69dd8 + Long-GOP AVC level at 0x21ef9c + hook 0x24f7a4 LAST; OFFLINE-EMULATED ONLY)"),
-    "x20": ("libJit_fx2_xml20.so", "27075eb464da2e070bccad36140c190fde89fcea9f3fc55c74ac35ccfd9b792b", "put back xml3x2_fx2_v1 (hook 0x24f7a4 FIRST, then AVC level and cave)"),
+    "x19": ("libJit_fx2_xml19.so", "b51b7a9aebf6be05ee23ac414b0d557e48bdd9f06305e2202f99977781d21059", "apply xml3x2_fx2_v1 (scoped 3:2 XML sidecar cave at 0x69dd8 + Long-GOP AVC level at 0x21ef9c + hook 0x24f7a4 LAST; OFFLINE-EMULATED ONLY)"),
+    "x20": ("libJit_fx2_xml20.so", "36c29106861956ac987f821fe3e5fba8bb790a009caf5e10b3485c9f0b87ba21", "put back xml3x2_fx2_v1 (hook 0x24f7a4 FIRST, then AVC level and cave)"),
     # c36 / c37 / c38: tiered V30/V60 safe card-speed cap <= 400 Mbps (cardspeed400_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
     "c36": ("libJit_fx2_c36.so", "e53b014be69ed8f105fb6aada84c740989e5b9382134f9b73a032d9a219222ab", "check (read-only) cardspeed400_fx2_v1: code + data guards and all 10 sites, no write"),
     "c37": ("libJit_fx2_c37.so", "8a8f2dcd79c8c95fead2620a3c3a30b66c669a575c74982cb4c1e8b2bb42c2e0", "apply cardspeed400_fx2_v1 (allow <= 400 Mbps on V30/V60; keep 500M-1200M blocked; OFFLINE-EMULATED ONLY)"),
