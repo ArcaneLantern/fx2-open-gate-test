@@ -135,9 +135,9 @@ WRITE_STEPS = {
     "Y16": ("libJit_fx2_Y16.so", "5500ad1164c29d1c18e04208c328d9941502dd1a773eca8f0b389f0e622193ea", "LOCAL: spatial noise reduction off nrsoff_fx2_v1 (the camera's own switch CamNrOnOff, byte 0x1f43381, 0 to 1)"),
     "Y17": ("libJit_fx2_Y17.so", "baf783cce46f43146fdf756a79f5d398ab7cfd73be1667f8855dc244bd34e57e", "LOCAL: put back spatial noise reduction (nrsoff_fx2_v1)"),
     # Non-InfoLITHIUM battery percentage + caution #0x462 bypass (battpct_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE):
-    "BP36": ("libJit_fx2_BP36.so", "755fd2b02feca3d544e5192d9231c482794afc1b548657db03c695578f86646a", "check (read-only) battpct_fx2_v1: 13 sites + 7 guards in appFw.so; nothing is written"),
-    "BP37": ("libJit_fx2_BP37.so", "6d6d4793b8d0e3676c487c727fd826e23399cc03267f2eea5f15d999d6721a38", "apply battpct_fx2_v1 (non-InfoLITHIUM battery % display + #0x462 caution bypass in appFw.so; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
-    "BP38": ("libJit_fx2_BP38.so", "bbbfa3cd6a1f4d29022ec2dcf79c8d860cb3d9a749857aa0eb66f405b5d6571b", "put back battpct_fx2_v1 (restores stock battery % suppression and #0x462 caution read in appFw.so)"),
+    "BP36": ("libJit_fx2_BP36.so", "89f21bb7772398fa3ef847bc46d0d9a3585f6e168506dc12e2c5412e353af9d5", "check (read-only) battpct_fx2_v1: 13 sites + 7 guards in appFw.so; nothing is written"),
+    "BP37": ("libJit_fx2_BP37.so", "8818d7d84f5a48f37f5da0897c01e68aee5032a3072b4105af45fd8390fb175e", "apply battpct_fx2_v1 (non-InfoLITHIUM battery % display + #0x462 caution bypass in appFw.so; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
+    "BP38": ("libJit_fx2_BP38.so", "1f261687ce7ddd6c9cec102849523662724d2aa8b2038e610db0e35f65cfb7f9", "put back battpct_fx2_v1 (restores stock battery % suppression and #0x462 caution read in appFw.so)"),
     # LOCAL (2026-11-27): the menu's De-Squeeze Display 1.3x shows 2.25:1 (a 3:2 frame through a 1.5x anamorphic lens) instead of S16's
     # 1.95:1 (helper/expected_words_dsq15_fx2_v1.h). On top of S16 only (its stock bytes are S16's). Display only. Not run on any camera.
     "A16": ("libJit_fx2_A16.so", "cd6f420299a297aab6c2df3665e3b799946615a4220f42d5a4f04e87d1119886", "LOCAL: De-Squeeze Display 1.3x entry shows 2.25:1 for 1.5x anamorphic lenses (dsq15_fx2_v1, on top of S16)"),
@@ -257,6 +257,7 @@ EARLIER_LIBS = {
     "03cd0ad02aa8d77993b6252597b5174c41dbd7c0b6a4269ecaf43ace202a3000": "D17 of a kit before 1.4",
 }
 
+READ_ONLY_STEPS = ("BP36",)
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 _LVL_BASE = {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300,
              "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600,
