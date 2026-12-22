@@ -263,9 +263,9 @@ WRITE_STEPS.update({
     "x19": ("libJit_fx2_xml19.so", "b51b7a9aebf6be05ee23ac414b0d557e48bdd9f06305e2202f99977781d21059", "apply xml3x2_fx2_v1 (scoped 3:2 XML sidecar cave at 0x69dd8 + Long-GOP AVC level at 0x21ef9c + hook 0x24f7a4 LAST; OFFLINE-EMULATED ONLY)"),
     "x20": ("libJit_fx2_xml20.so", "36c29106861956ac987f821fe3e5fba8bb790a009caf5e10b3485c9f0b87ba21", "put back xml3x2_fx2_v1 (hook 0x24f7a4 FIRST, then AVC level and cave)"),
     # c36 / c37 / c38: tiered V30/V60 safe card-speed cap <= 400 Mbps (cardspeed400_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
-    "c36": ("libJit_fx2_c36.so", "e53b014be69ed8f105fb6aada84c740989e5b9382134f9b73a032d9a219222ab", "check (read-only) cardspeed400_fx2_v1: code + data guards and all 10 sites, no write"),
-    "c37": ("libJit_fx2_c37.so", "8a8f2dcd79c8c95fead2620a3c3a30b66c669a575c74982cb4c1e8b2bb42c2e0", "apply cardspeed400_fx2_v1 (allow <= 400 Mbps on V30/V60; keep 500M-1200M blocked; OFFLINE-EMULATED ONLY)"),
-    "c38": ("libJit_fx2_c38.so", "f9ed69aaf15a6bcfa52bfb15351be5d4c633dcbe57040a1c0a6fc1c313cb058c", "put back cardspeed400_fx2_v1"),
+    "c36": ("libJit_fx2_c36.so", "ae7c554509455a8a30125f0b617211d0b6eec3c53a5b6a348a86f8a866f99aaa", "check (read-only) cardspeed400_fx2_v1: code + data guards and all 10 sites, no write"),
+    "c37": ("libJit_fx2_c37.so", "800af5c38eabf084b941d0b86f88ebfa216a7e3b9e6735d1b63f5290199c340c", "apply cardspeed400_fx2_v1 (allow <= 400 Mbps on V30/V60; keep 500M-1200M blocked; OFFLINE-EMULATED ONLY)"),
+    "c38": ("libJit_fx2_c38.so", "92f01ecd7badad7eb1675fa3aa6fb6c5459e2fb4e72255fcd1006d9c764fb731", "put back cardspeed400_fx2_v1"),
     # i16 / i17: 4-Axis Anamorphic IBIS Roll Lock in cpapp-b.bin (ibisroll_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
     "i16": ("libJit_fx2_ibis16.so", "8ca6e2896f7e82135a85ac21f0cf894c096526afedce7aa73989e84555e9a8a5", "apply ibisroll_fx2_v1 (4-axis Anamorphic IBIS Roll Lock: 3 aligned words in cpapp-b.bin; OFFLINE-EMULATED ONLY)"),
     "i17": ("libJit_fx2_ibis17.so", "1323e7c1995dd57ab51420ca37fedbe1e79566f078d9f3a49b34d08a777bdff9", "put back ibisroll_fx2_v1 (restore 5-axis stock IBIS Roll)"),
@@ -273,7 +273,7 @@ WRITE_STEPS.update({
 
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 _LVL_BASE = {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800, "R": 4100, "O": 4200, "C": 4300, "YV": 4400, "YU": 4500, "YZ": 4600, "d": 5100, "e": 5200, "x": 5300, "c": 5400, "i": 5500}
-LEVELS.update({k: _LVL_BASE.get(re.match(r"[A-Z]+", k).group(0), _LVL_BASE[k[0]]) + int(step_level(k))
+LEVELS.update({k: _LVL_BASE.get(re.match(r"[A-Za-z]+", k).group(0), _LVL_BASE[k[0]]) + int(step_level(k))
                for k in WRITE_STEPS})
 # Pull request 19 of the public repo (a contributor's, merged 2026-11-29; folded into the map the same day, libraries byte for byte):
 # Steps that change one instruction of appFw.so's in-memory code (helper_fx2/rdhevc.c, s25hevc.c): XAVC S 4K 4:2:2 10-bit records
