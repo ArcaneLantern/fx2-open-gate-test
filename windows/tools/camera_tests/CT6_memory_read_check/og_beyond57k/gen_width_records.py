@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 yanispap (contributor; see NOTICE)
+# Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit the author above, Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """Generate the FX2 PAL (mode 0x880) first-stage image records for a W x H front end from the three designs, with the planner
 params of width_model.py. For every u16 word that differs between stock and any design, find models
     v = s*P + b*colpad + e*rowpad + c        (s in +-1, P an integer planner param or its half/quarter, b,e in -2..2 by halves)

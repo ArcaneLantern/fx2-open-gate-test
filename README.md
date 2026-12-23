@@ -515,3 +515,21 @@ Everything below is in the desktop window, in the phone app and as launchers. Co
 - **Viewfinder at 3:2** (pull request 23, ran on a PAL FX2): `--evf32` after the screen step (E16; E17 puts it back). Not together with the De-Squeeze Display menu.
 
 **30p is not set up.** Please report what ran, with the camera_private folders.
+
+## Licence and credit
+
+Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern
+
+Licensed under the GNU General Public License, version 3 only (GPL-3.0-only), with additional terms under section 7. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+If you use this work, or anything taken from it (code, designs, patch sites and values, helper libraries, findings), including a port to another camera:
+
+- keep the copyright line and the link above, and the LICENSE and NOTICE files;
+- credit **Arcane Lantern** with a link to https://github.com/ArcaneLantern, in your source, your README and where your program shows its legal notices;
+- mark your changes, and don't present this work, or a work based on it, as your own original work or claim copyright in it;
+- keep the licence: a work based on this one stays GPL-3.0-only with the NOTICE terms, so it can't be relicensed (MIT, Apache or closed source);
+- don't use the name Arcane Lantern, or our contributors' names, to promote your work or in its name: "based on Arcane Lantern's work" with the link is the credit to give.
+
+Thank you to yanispap, isaiahoadeoye-star, zayday2255, Maximapple and leogenot (macOS layer). Sony-PMCA-RE (MIT, ma1co) is vendored in `windows/tools/third_party`. See NOTICE for every contribution and third-party licence.
+
+Contributors keep the copyright in their own contributions (see NOTICE). Not affiliated with Sony. This kit comes with ABSOLUTELY NO WARRANTY; patching a camera is at your own risk.

@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """FX2 1.01: function-level emulation of the encoder-side designs ogfile2560_hs_s_fx2_v1 and ogfile2560_hs_s_fx2_v2 (build/build_ogfile.py
 --build fx2_101 [--meta]), stock against changed, in the FX2's own av-cam.bin and libmpr.so. The changes are applied in emulated memory only.
 

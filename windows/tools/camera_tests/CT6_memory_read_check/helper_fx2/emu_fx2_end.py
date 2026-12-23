@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 yanispap (contributor; see NOTICE)
+# Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit the author above, Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """Run the end-of-clip libraries (PL29 apply, PL30 put back: readcheck.c levels 29 and 30 with play57end_fx2_v1) in Unicorn. Offline; no camera.
 
   python -B emu_fx2_end.py        (needs helper/emu_built.py and the 1.01 files, as emu_fx2_write.py does)

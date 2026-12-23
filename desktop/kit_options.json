@@ -4,6 +4,10 @@
  "title": "FX2 open gate (kit 1.4)",
  "version": "1.4",
  "subtitle": "Firmware 1.01 · memory only: a battery pull (10 seconds) returns the camera to stock; the power switch alone does not",
+ "kit_name": "FX2 open gate test kit",
+ "kit_version": "1.4",
+ "kit_build": "9bfdcfe4d638ff0aebefe4f1bc7fb27f",
+ "contributors": "yanispap, isaiahoadeoye-star, zayday2255, Maximapple, leogenot (macOS layer), jeromykovatana (the cause of the saved 5.7K setting); details in NOTICE",
  "apply": "windows/tools/camera_tests/CT6_memory_read_check/fx2_apply.py",
  "sessions": "windows/camera_private",
  "python": {

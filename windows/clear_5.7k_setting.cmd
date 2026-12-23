@@ -12,7 +12,7 @@ rem The camera SAVES this setting: afterwards switch it off with the POWER SWITC
 rem The cause was found by jeromykovatana (fx30-open-gate-test issue 31; see NOTICE).
 rem Extra options are passed on: --dry-run  --selftest
 cd /d "%~dp0"
-echo ==== FX2 open gate clear_5.7k_setting, kit %VERSION%: fx2_apply.py 1d0a2fd3c43e ====
+echo ==== FX2 open gate clear_5.7k_setting, kit %VERSION%: fx2_apply.py 539e9673c9b4 ====
 echo FX2 open gate test kit %VERSION% (build 9bfdcfe4d638ff0aebefe4f1bc7fb27f) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern
 echo GPL-3.0-only with additional terms (see NOTICE). No warranty: patching a camera is at your own risk.
 if not exist ".venv\Scripts\python.exe" (

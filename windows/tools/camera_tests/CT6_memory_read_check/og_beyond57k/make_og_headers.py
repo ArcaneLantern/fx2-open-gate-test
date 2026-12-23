@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-# The saved 5.7K setting (kit 1.4): its cause was found by jeromykovatana (https://github.com/jeromykovatana; fx30-open-gate-test issue 31).
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 yanispap (contributor; see NOTICE)
+# The saved 5.7K setting (kit 1.4): its cause was found by jeromykovatana (https://github.com/jeromykovatana; fx30-open-gate-test issue 31; see NOTICE).
 # Their zve10ii-open-gate-test pull request 15 has the same one-instruction form, for that camera.
+# Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit the author above, Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """Make the three readcheck.c headers for a W x H open gate on a PAL FX2 1.01 by editing the working 5.7K headers (5760x3840).
   python3 make_og_headers.py W H RECORDS.json TAG [UNIT]
 UNIT (optional): new size of the three key-0x5f2 output units (DMM records 0x2482230/44/58, stock 30,824,400 B, three in a
