@@ -268,7 +268,7 @@ apply on top of L19 / K19 without touching them and come off again.
 and their putbacks; app 0.7.
 
 **Not known:** anything of it on an FX2; the request word +0x88 a real recording sends (the emulation uses 3, the 4K path that records); 5.7K
-with SteadyShot Active; in-camera playback of 5.7K (never on the A7 IV); 3840 × 2560 S-I (not run on the A7 IV either; 5.7K S-I was, F1014).
+with SteadyShot Active; in-camera playback of 5.7K (it does not play on a stock player: "In-camera playback of 5.7K clips" below); 3840 × 2560 S-I (not run on the A7 IV either; 5.7K S-I was, F1014).
 
 ## The De-Squeeze Display menu: kit 1.0 (2026-11-29; built and emulated, not yet run on an FX2)
 
@@ -486,7 +486,92 @@ There is no C step (the FX2 has its own De-Squeeze Display) and no playback step
 - **Ordinary MP4 clips.** For them the FX2's decode create-ch takes row 0 of its table 0xc0aed0, 7690 × 4320 (`mov x23, xzr` at 0x229044), with the 8K memory ids 0x47c / 0x47e (0x228ad0). That is the A7 IV's behaviour, and the A7 IV plays its 3840 × 2560 clips.
 - **The 4K row** is used only for clip type 14, which the type maker 0x23a2a4 makes only for formats 0x26 / 0x27, as on the A7 IV.
 - **The FX3's fault** (the 4K row always) is not in this firmware.
-- **Not run.**
+- **Ran:** 3840 × 2560 clips play on an FX2 without a step (issue #5). 5760 × 3840 clips do not: see the next section.
+
+### In-camera playback of 5.7K clips: PL19 / PL20 and PL29 / PL30 (2026-12-16)
+
+Forms `play57` = K19 PL19 PL29, `putback-play57` = PL30 PL20 K20. Launchers `playback_5760x3840`, `playback_putback_5760x3840`. Designs `play57_fx2_v1` (PL19), `play57end_fx2_v1` (PL29). File offset = load offset in libmpr.so; av-cam.bin addresses are file offsets.
+
+**Ran:** K19 + PL19 on one FX2 (1.01, NTSC), 2026-12-16. A 5760 × 3840 XAVC HS 4K 23.98p 50M 4:2:2 10-bit clip of 300 pictures played smoothly with sound and filled the 3:2 rear screen, then "Movie file error. Cannot play back.". A 3840 × 2160 clip before it ended cleanly. PL29 was made from that run's log.
+
+K19 + PL19 + PL29 on the same camera with the same two clips, 2026-12-17: the 5.7K clip played to its end with no message. The camera's log: 300 decoded, 300 displayed, one "exec set_picture failed (1>0)" for picture 298 (counted from 0), no underflow error, then DEC_STREAM_END. The 3840 × 2160 clip: 168 of 168, DEC_STREAM_END, no late picture. One run, one 5.7K clip.
+
+**Why a 5.7K clip does not play**
+1. **The open, libmpr.so.** The profile check 0x221f48 knows no 5760-wide clip and returns 3, so the open function 0x2257f4 and the properties function 0x225598 refuse it. K19's words at 0x221f74, 0x2223b0 and 0x2223f4 remove that while K19 is in memory.
+2. **The stream type, libmpr.so.** 0x10c94c (`XavcsMovieReader::ConvertLibSizeAndFrameRateToMprStreamProperty`) turns width, height and rate into a type. For 5760 it returns 0. Its 8K branch compares the width with 7680 (0x10ca00, `mov w0, #7680`) and returns 0x3c (23.976p) or 0x3b (25p, 29.97p).
+3. **The start, av-cam.bin.** 0xe3078 ignores the error of 0xe32f4 for type 0 and still sends the decoder a start, with the size 0 × 0. The frozen picture, glitches or stuck playback that FX2 owners saw fit that [inference].
+
+**PL19, the change.** One word: 0x10ca00, `5283c000` (`mov w0, #7680`) to `5282d000` (`mov w0, #5760`). The decoder is then started at 7680 × 4320, 10-bit. The buffers and the picture size use the clip's real 5760 × 3840: 7,200 bytes a row in format 13, 27,648,000 bytes a frame, in a 30,824,400-byte buffer.
+- The function has one caller, 0x1133d0 in the playback reader, so recording does not use it.
+- A 7680-wide clip gets type 0 while the word is in.
+- Only the width is compared, so 5760 × 4224 gets the 8K type too.
+
+**On top of K19 only.** PL19's 11 guards are the code around the word, its one caller, K19's three words above and K19's clip row in av-cam.bin (0x3aaec8: 5760, 3840, 23). It therefore refuses a stock camera, M19 (`--no-meta`) and every other encoder state. `gen_fx2_write.py` compares such guards with the 1.01 files as the named step leaves them (`guards_from` in the design). **PL20 goes before K20:** K20 does not know the word. If K20 ran first, the words stay and PL30 and PL20 refuse. `play57` followed by `putback-play57`, or a battery pull, clears that.
+
+**The forms.** Both start with the read-only check in the same connection, with a stricter rule than VERDICT READY: every coprocessor site must be stock (the two stored records are judged by the designs' bytes), and the encoder side stock (`play57` only) or exactly K19's. K19 alone is a mixed state for recording, so the texts say STILL only and end with a battery pull. The check does not read 0x10ca00, nor PL29's words, so it cannot tell K19 alone from the whole `play57` state. It does not see the S-I steps (G19, R19) or the HEVC 25p words of appFw.so (rdD, s25D) either.
+- **Left out:** the same on top of the full 5.7K state. The libraries would take it, but K16 gives the recorder the same kind of large buffers that playback needs [not traced], so the first test keeps the coprocessor stock.
+- **Left out:** a level 18 (read-only) build. The kit ships none for its other steps, and the four libraries report every guard themselves.
+- **Left out:** the desktop window and the Android app. The window's general hints end with "set MOVIE", which is wrong here.
+
+**PL19 / PL20, checked offline**
+- `emu_fx2_write.py`, on the real libmpr.so and av-cam.bin: apply on K19 (one 4-byte write), again, put back byte for byte, again; refused on stock and on the states of M19, L19 and N19; refused with any one byte of the 11 guards or of the word wrong (132 runs for each library); a lost write is undone.
+- The player's functions on the memory K19 + PL19 leaves: 0x10c94c gives 0x3c at 23.976p, 0x3b at 25p and 29.97p, and 0 at 24.00p, 50p and 59.94p; seven other sizes as on stock; 0x2257f4 and 0x225598 accept a 5760 × 3840 clip and treat 3840-wide ones as on stock (the header parsers are replaced by made-up values).
+
+**Not known**
+- What the decoder firmware and the coprocessor's shrink hardware do with this size [not traced]. They handled the one clip that was played.
+- Whether two transfer buffers (id 0x489) are enough. A failed request there is an error, not a wait, so playback could stop after a few frames.
+- Whether the copy to the main processor is fast enough: about 663 MB/s at 23.976p, 691 at 25p and 829 at 29.97p. Stock 4K 59.94p needs 746, so 29.97p is above anything shown to work.
+
+**Clips that must stay away from it**
+- **8-bit 5.7K and `--no-meta` files:** the frame fails av-cam's size check (0x24d210) after its buffer was taken off the queue, and the buffer is not given back: lost until the battery is out [inference].
+- **Database repair:** a stock repair path (0xbe06c) can delete the database entry of a clip that does not open, and a 5.7K clip does not open without K19. When Sony runs it is not traced. So: never "Recover Image DB" on such a card.
+
+**Credit.** Athiril found the cause of the FX3's 3:2 playback limit, and Seibeltron made the working FX3 fix. The FX2 words are new. PL29's way of writing is the FX3 kit's.
+
+### The error at the end of a 5.7K clip: PL29 / PL30
+
+All addresses are file offsets in av-cam.bin.
+
+**The run above, from the camera's own playback log.** The 3840 × 2160 clip ended normally. The 5.7K clip played until 298 pictures were handed over and ended in DEC_ERROR 0x1D. The decoder had decoded all 300 and skipped none. (The log was read with a separate read-only tool that is not part of this kit.)
+
+**Why**
+1. **The check.** 0xfc920 hands over one picture every two ticks (41.7 ms). If pictures are still expected and none is there, it counts up (+0xfcb90) and compares with a limit (+0xfcb98). Above the limit it returns 2, and its caller 0xece40 raises the error.
+2. **The limit is 0.** 0xfa51c sets 3 only for a codingType other than 0. The log has codingType 0, and cnt_underflow=1 in the error line.
+3. **The miss was 1.6 ms.** Picture 298 (counted from 0) was needed at 86.3070 s and reported at 86.3086 s. Picture 299 was reported at 86.3299 s. The next turn would have been at 86.3487 s, so both were usable.
+4. **There is no reserve.** The log shows 9 large buffers in rotation, each kept about 295 ms by the display side. A copy starts only about 80 ms before its picture is due. Of 3,240 buffer requests 2,940 were turned down. The 4K clip's copies started about 581 ms ahead.
+5. **Why the last two copies were slow** (82 and 62 ms instead of 41 to 43) is [not traced]. The decoder stop went out 0.7 ms after the last copy was ordered, with two copies running. Picture 298 was already over its usual time by then, so the stop is at most part of the reason [inference].
+
+**The change.** Three instructions, so that the limit is Sony's plus (label height / 4096, rounded down):
+
+| Offset | Stock | New |
+|---|---|---|
+| 0xfcb1c | `52a001e9` mov w9, #0xf0000 | `7850c3aa` ldurh w10, [x29, #-0xf4] (the label's height, +0xfca80) |
+| 0xfcb20 | `72997309` movk w9, #0xcb98 | `b9400ac9` ldr w9, [x22, #8] (Sony's limit) |
+| 0xfcb28 | `b8696a89` ldr w9, [x20, x9] | `0b4a3129` add w9, w9, w10, lsr #12 |
+
+- The label is what the player was started with: 7680 × 4320 for a 5.7K clip with PL19, 3840 × 2160 for the normal clip (both in the log). So the limit rises by 1 for these clips only. It stays the same for every height below 4096.
+- **It tolerates the late picture, it does not prevent it.** Two missed turns in a row are still the error.
+- Not chosen: the fixed limit 3 (one word, but for every clip); sending the decoder stop after the last copy (every clip, and no help if the decoder gives its last pictures only on the stop); a larger decode-ahead target (the buffers are the limit); ignoring the error (a real stall would then hang).
+
+**How it is written.** `helper/readcheck.c` levels 29 / 30, made for the FX3 kit's playback step: the code page mapped through /dev/mem without O_SYNC, as K19 maps its tables; one aligned 32-bit store for each instruction; the data cache cleaned and the instruction cache invalidated on every processor; everything read back through the kernel's own view. The FX3 kit's README says its playback form ran on an FX3 (2026-11-29). **It is the first FX2 step that changes av-cam.bin's code; K19 changes its tables.**
+- **Guards:** every other byte of the page 0xfc000, K19's clip row (0x3aaec8), and in libmpr.so PL19's word with all its guards. The last is new in `readcheck.c` (`ad_below`, only with `-DMP_H`). The other libraries rebuild byte for byte.
+- **Half-written states** are harmless: each mix of old and new words reads only inside the player's object. Still, apply it on STILL with nothing playing.
+- **PL30 goes before PL20 and K20,** because it wants PL19's and K19's words in memory. If PL19 failed and K19 is alone in memory, `putback-play57` therefore stops at PL30 with nothing written: battery out for 10 seconds (or `open_gate_putback_5760x3840`, whose K20 knows that state).
+
+| Library | SHA-256 |
+|---|---|
+| PL19 | `da0b1fcf` |
+| PL20 | `82154853` |
+| PL29 | `ea235beb` |
+| PL30 | `2cdc91e3` |
+
+**PL29 / PL30 and the forms, checked offline**
+- `emu_fx2_end.py`: 40 cases. Apply, again, put back, again; each write lost in turn; a half-written state; refused on stock, on K19 alone, with any one byte of the code page wrong (4,096 runs for each library) or of the other guards (132 runs), with an unsuitable instruction cache, and with a mapping denied.
+- Both whole forms, NTSC and PAL, through `fx2_apply.py`'s live path on the simulated camera, with every library executed on one shared model memory: stock to the `play57` state and back to stock byte for byte; a lost write in PL19 or PL29 is undone and stops the form. Stopped at the check, with nothing written, for 26 other states of each family.
+- **The recorded play, replayed** through Sony's 0xece40, 0xfc920 and 0xeadcc with the log's times. Stock gives the camera's error at the camera's time after 298 pictures. Changed: all 300, 298 and 299 one turn late, then the normal end. A real stall at five places: the same error, one picture later. A normal 4K clip of 168 pictures: the same pictures, events and player memory after every call. Four other labels and no label, normal and search speeds: the same as stock.
+- In that replay the sound, the screen hardware and the steps after the end test are not run. The clip's end time is a made-up value that fits the last picture.
+
+**Not known:** what the rear screen shows during the empty turn; whether the sound stays in step for the last two pictures; whether other 5.7K clips are late by more than one turn. Not tested on a camera: 25p / PAL, 29.97p, H.264, long clips, HDMI and the viewfinder, other cameras, the put back.
 
 ## The kit
 
