@@ -89,6 +89,17 @@ for L in 19 20; do
   "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfilesi57_fx2_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_G$L.so"
 done
 "${CC[@]}" -DLEVEL=19 '-DMP_H="expected_mp_ogfile57r300m1_fx2_v3.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_M19.so"
+# PL19/PL20 = play57_fx2_v1: in-camera playback of 10-bit 5760x3840 clips, one code word of libmpr.so, on top of K19 only (its guards are K19's bytes).
+# Put back PL20 BEFORE K20.
+for L in 19 20; do
+  "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_play57_fx2_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_PL$L.so"
+done
+# PL29/PL30 = play57end_fx2_v1: three instructions of av-cam.bin (levels 29/30: one aligned store each, then the instruction caches), on top of K19 and
+# PL19 only: -DMP_H names PL19's header, which is only compared. Put back PL30 BEFORE PL20.
+for L in 29 30; do
+  "${CC[@]}" -DLEVEL=$L '-DAD_H="expected_ad_play57end_fx2_v1.h"' '-DMP_H="expected_mp_play57_fx2_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_PL$L.so"
+done
+for N in PL19 PL20 PL29 PL30; do echo "$(sha256sum "$H/libJit_fx2_$N.so" | cut -d' ' -f1) $(stat -c %s "$H/libJit_fx2_$N.so") $N (5.7K playback)"; done
 # 2026-12-01 (fork F2, modding/OGSI_PORT.md): XAVC S-I 4K recorded as HEVC, I pictures only (the A7 IV's ogfilesih57p1_v1, F1017, ported by
 # build/build_ogfile_sih.py --build fx2_101): R19/R20 = ogfilesih57p1_fx2_v1 at 5760x3840 (after K19, in G19's place), O19/O20 = ogfilesih2560p1_fx2_v1 at
 # 3840x2560 (after L19, in I19's place). Letters R and O: C = the 6.9K state, E = the repo's viewfinder step, W = the loader.

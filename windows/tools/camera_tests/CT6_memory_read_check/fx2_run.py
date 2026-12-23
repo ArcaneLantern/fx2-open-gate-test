@@ -213,6 +213,16 @@ WRITE_STEPS.update({
     "YZ17": ("libJit_fx2_YZ17.so", "81dc6af3a2256d9754a17c20ef18016e37691414857ee170b176727aaff4ebc7", "put back spatial NR + LIM28 bypass nrslim28off_fx2_v1"),
 })
 
+# IN-CAMERA PLAYBACK OF 5.7K CLIPS (PORT_NOTES.md, "In-camera playback of 5.7K clips"). PL19 / PL20: modding/designs/play57_fx2_v1.json, one code word of
+# libmpr.so, only on top of K19 (its guards are K19's bytes). PL29 / PL30: modding/designs/play57end_fx2_v1.json, three instructions of av-cam.bin
+# (readcheck.c levels 29 / 30, made for the FX3 kit's playback step), only on top of K19 and PL19. Put back in the order PL30, PL20, K20.
+WRITE_STEPS.update({
+    "PL19": ("libJit_fx2_PL19.so", "da0b1fcfe876612203d752e673b3f8a182c0d2218d240ba0006c712002b56bb1", "apply the playback word play57_fx2_v1 (the player gives a 5760-wide clip the 8K stream type: one word, on top of K19)"),
+    "PL20": ("libJit_fx2_PL20.so", "82154853aa44c32249e25ad685e6e4a1a341c896fb909ab846c19960343c5dc4", "put back the playback word play57_fx2_v1 (before K20)"),
+    "PL29": ("libJit_fx2_PL29.so", "ea235beb1e868951a3def60c7c359991e97a1cd8925cd1404450f74bb2debb00", "apply the end-of-clip step play57end_fx2_v1 (a 5.7K clip may miss one picture's slot before the player raises an error: three instructions, on top of K19 and PL19)"),
+    "PL30": ("libJit_fx2_PL30.so", "2cdc91e36e723e4bf44311f8d07dfc58f3792ba7656d43f127913b4682b4b85c", "put back the end-of-clip step play57end_fx2_v1 (before PL20 and K20)"),
+})
+
 # 2026-12-23, THE SAVED 5.7K SETTING. The output steps K16, C16, V16, X16, Z16, T16 and D16 of kits before 1.4 set byte 0x18f62e8 to 3 (how many scaler units
 # the camera uses). The camera saves that byte at a switch-off (item 0x30072) and loads it at every start, so it outlived a battery pull, and with 3 the
 # rule that reads it (0x509df8) ends in its FATAL for modes that run on fewer units. The steps now change one instruction of that rule (0x509e44) and leave

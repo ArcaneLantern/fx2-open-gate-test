@@ -4,5 +4,5 @@
 cd "$(dirname "$0")" || exit 1
 VERSION="1.4"
 printf '\033]0;%s\007' "FX2 open gate open_gate_squeezed - kit $VERSION"
-echo "==== FX2 open gate open_gate_squeezed, kit $VERSION: fx2_apply.py 8353f74030cb, De-Squeeze menu (--dsq-menu) dsqmenu_fx2_v1 e8737c57dc2a ===="
+echo "==== FX2 open gate open_gate_squeezed, kit $VERSION: fx2_apply.py 1d0a2fd3c43e, De-Squeeze menu (--dsq-menu) dsqmenu_fx2_v1 e8737c57dc2a ===="
 exec "$PWD/run.sh" apply squeeze "$@"

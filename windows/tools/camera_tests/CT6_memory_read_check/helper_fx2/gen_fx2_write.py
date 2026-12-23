@@ -17,6 +17,7 @@ This writes, into helper/, in gen_expected.py's formats:
   expected_words_lcd32dsq_fx2_v1.h           levels 16/17 (S16/S17): the rear screen at 3:2, the frame rectangles, the de-squeeze words
   expected_mp_ogfile2560_hs_s_fx2_v2.h       levels 19/20: encoder-side sites in av-cam.bin and libmpr.so, with the two MP4 header heights
   expected_mp_ogfile2560_hs_s_fx2_v1.h       levels 19/20 (N19): the same without the heights (--no-meta)
+  expected_ad_play57end_fx2_v1.h             levels 29/30 (PL29/PL30): code words of av-cam.bin, the whole code page, K19's clip row as the guard
 Every stock byte is compared with the 1.01 files here. gen_expected.py is not used: its checks name A7 IV addresses.
 """
 import hashlib
@@ -192,6 +193,12 @@ def mp_header(name):
     d = design(name)
     av, lm = (EX / "nflasha3/av-cam.bin").read_bytes(), (EX / "nflasha15/lib/libmpr.so").read_bytes()
     assert d["artifact_sha256"] == {"libmpr.so": hashlib.sha256(lm).hexdigest(), "av-cam.bin": hashlib.sha256(av).hexdigest()}
+    if d.get("guards_from"):                          # a step on top of another (play57_fx2_v1 on K19): its bytes are the files' as that step leaves them
+        base = {"av-cam.bin": bytearray(av), "libmpr.so": bytearray(lm)}
+        for p in design(d["guards_from"])["patches"]:
+            off, new = int(p["file_off"], 16), bytes.fromhex(p["new"])
+            base[p["binary"]][off:off + len(new)] = new
+        av, lm = bytes(base["av-cam.bin"]), bytes(base["libmpr.so"])
     code_ok = {int(g["site"], 16): g["guards"] for g in d.get("libmpr_code_guards", [])}
     assert all(not p["code"] or (p["binary"] == "libmpr.so" and int(p["file_off"], 16) in code_ok) for p in d["patches"]), \
         "not a data-only encoder-side design (a code site must be in libmpr.so and named in libmpr_code_guards)"
@@ -204,6 +211,9 @@ def mp_header(name):
     # guards, as gen_expected.py --mp: the 4K row of the unit-type table, clip-format row 5, each changed descriptor's profile key
     g_av = [(UNIT + 0x20, av[UNIT + 0x20:UNIT + 0x30]), (CLIP + 0x50, av[CLIP + 0x50:CLIP + 0x60])]
     assert struct.unpack("<4I", g_av[0][1]) == (0x486, 0x474, 0x477, 0x47A) and struct.unpack("<4I", g_av[1][1]) == (1, 3840, 2160, 23)
+    if d.get("avcam_guards"):                         # a design without a table site of its own names its guards itself
+        g_av = [(int(g["file_off"], 16), bytes.fromhex(g["bytes"])) for g in d["avcam_guards"]]
+        assert all(av[a:a + len(b)] == b and len(b) <= 16 for a, b in g_av)
     for x in d["descriptors"]:
         o = DESC + x["descriptor"] * DSIZE + 0x28
         assert struct.unpack_from("<I", av, o)[0] == x["profile_key"]
@@ -250,6 +260,7 @@ def mp_header(name):
     out = [HEAD % name,
            "/* av-cam.bin %s..., libmpr.so %s... (1.01). kind 1: a site of the design; kind 0: a guard, bytes that must be as in the file. */"
            % (d["artifact_sha256"]["av-cam.bin"][:16], d["artifact_sha256"]["libmpr.so"][:16]),
+           *(["/* The guards are the files' bytes as %s leaves them: this step goes on top of it. */" % d["guards_from"]] if d.get("guards_from") else []),
            '#define MP_DESIGN "%s"' % name,
            "#define MP_AV_FIRST 0x%xUL                 /* file offset of the first page read of av-cam.bin */" % first,
            "#define MP_AV_BYTES 0x%xUL                  /* whole pages: every entry of mp_av lies inside */" % span,
@@ -263,6 +274,34 @@ def mp_header(name):
         out.append("};")
     (OUT / f"expected_mp_{name}.h").write_text("\n".join(out) + "\n", encoding="utf8", newline="\n")
     return {b: (sum(1 for e in t if e[1] == 1), sum(1 for e in t if e[1] == 0)) for b, t in tabs.items()}, hex(first), hex(span)
+
+
+def ad_header(name):
+    """Levels 29 and 30: instructions of av-cam.bin, in one page that is carried whole (every other byte of it must be as in the file), and guards in
+    one data page. After helper_fx3/gen_fx3_write.py's ad_header; the guards may be the bytes another step leaves (guards_from)."""
+    d, av = design(name), bytearray((EX / "nflasha3/av-cam.bin").read_bytes())
+    assert d["kind"] == "avcam_code_data" and d["artifact_sha256"] == hashlib.sha256(av).hexdigest() and int(d["kernel_va_base"], 16) == 0xFFFFFFC001000000
+    for p in design(d["guards_from"])["patches"]:
+        if p["binary"] == "av-cam.bin":
+            off, new = int(p["file_off"], 16), bytes.fromhex(p["new"])
+            av[off:off + len(new)] = new
+    cp, dp = int(d["code_page"], 16), int(d["data_page"], 16)
+    code = [(int(s["file_off"], 16), 1, bytes.fromhex(s["old"]), bytes.fromhex(s["new"])) for s in d["code_sites"]]
+    data = [(int(g["file_off"], 16), 0, bytes.fromhex(g["bytes"]), b"") for g in d["data_guards"]]
+    assert not d["data_sites"] and cp % 0x1000 == dp % 0x1000 == 0 and cp != dp and code == sorted(code) and len({c[0] for c in code}) == len(code)
+    assert all(a % 4 == 0 and len(o) == len(n) == 4 and o != n and a & ~0xFFF == cp and av[a:a + 4] == o for a, _, o, n in code)
+    assert all(0 < len(o) <= 16 and a & ~0xFFF == (a + len(o) - 1) & ~0xFFF == dp and av[a:a + len(o)] == o for a, _, o, _ in data)
+    h16 = lambda b: hx(b.ljust(16, b"\0"))
+    out = [HEAD % name, "/* av-cam.bin %s... (1.01): %d instructions in page 0x%x, %d guards in page 0x%x as %s leaves them. */" % (d["artifact_sha256"][:16], len(code), cp, len(data), dp, d["guards_from"]),
+           '#define AD_DESIGN "%s"' % name, "#define AD_KVA 0xffffffc001000000UL          /* av-cam.bin's run address: kernel address = file offset + this */",
+           "#define AD_CODE_PAGE 0x%xUL" % cp, "#define AD_DATA_PAGE 0x%xUL" % dp, "#define AD_ALIGN 0x200000UL                 /* the code page is mapped at the kernel address's offset from a boundary of this size */",
+           "struct ad_site { u32 off; u8 len; u8 kind; u8 stock[16]; u8 changed[16]; };"]
+    for var, t in (("ad_code", code), ("ad_data", data)):
+        out += ["static const struct ad_site %s[] = {      /* file offsets */" % var] + ["    { 0x%x, %d, %d, { %s }, { %s } }," % (a, len(o), k, h16(o), h16(n)) for a, k, o, n in t] + ["};"]
+    out += ["static const u8 ad_code_file[4096] = {      /* the code page as in the file: every byte but the sites must hold this */"]
+    out += ["    %s," % hx(av[k:k + 16]) for k in range(cp, cp + 0x1000, 16)] + ["};"]
+    (OUT / f"expected_ad_{name}.h").write_text("\n".join(out) + "\n", encoding="utf8", newline="\n")
+    return len(code), len(data)
 
 
 if __name__ == "__main__":
@@ -287,8 +326,12 @@ if __name__ == "__main__":
               # and the XAVC S-I 4K steps on top of the 3840x2560 and 5760x3840 states
               "ogfile57r300m1_fx2_v4", "ogfile57r300m1_fx2_v3", "ogfilesi2560_fx2_v1", "ogfilesi57_fx2_v1",
               # 2026-12-01 (fork F2, modding/OGSI_PORT.md): XAVC S-I 4K recorded as HEVC, I pictures only (R19/R20 at 5760x3840, O19/O20 at 3840x2560)
-              "ogfilesih57p1_fx2_v1", "ogfilesih2560p1_fx2_v1"):
+              "ogfilesih57p1_fx2_v1", "ogfilesih2560p1_fx2_v1",
+              # in-camera playback of 5.7K clips, one code word on top of K19 (PL19/PL20)
+              "play57_fx2_v1"):
         print("mp header", n, mp_header(n))
+    # 5.7K playback to the clip's end, three instructions of av-cam.bin on top of K19 and PL19 (PL29/PL30)
+    print("ad header play57end_fx2_v1", ad_header("play57end_fx2_v1"))
     # 2026-12-01: the 6.9K state (6912x2880, 2.4:1; the A7 IV's F908) on the FX2: steps C5/C6 (NTSC sensor), CP5/CP6 (PAL sensor), C16/C17 (output size),
     # C19/C20 (encoder, 300 Mbps / M = 1 / headers), CF19/CF20 (the classic encoder step, the A7 IV's ogfile69_v1 on the FX2's tables); modding/OG69K_PORT.md
     for n in ("ogan7008_fx2_v1", "ogan7008_880_fx2_v1"):

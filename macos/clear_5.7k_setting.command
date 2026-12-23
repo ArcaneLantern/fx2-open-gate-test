@@ -12,7 +12,7 @@
 cd "$(dirname "$0")" || exit 1
 VERSION="1.4"
 printf '\033]0;%s\007' "FX2 open gate clear_5.7k_setting - kit $VERSION"
-echo "==== FX2 open gate clear_5.7k_setting, kit $VERSION: fx2_apply.py 8353f74030cb ===="
+echo "==== FX2 open gate clear_5.7k_setting, kit $VERSION: fx2_apply.py 1d0a2fd3c43e ===="
 echo "FX2 open gate test kit $VERSION (build 9bfdcfe4d638ff0aebefe4f1bc7fb27f) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern"
 echo "GPL-3.0-only with additional terms (see NOTICE). No warranty: patching a camera is at your own risk."
 exec "$PWD/run.sh" apply clear-57k-setting "$@"

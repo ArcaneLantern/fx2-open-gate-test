@@ -16,6 +16,8 @@
   python fx2_apply.py hevc25 | putback-hevc25   PAL ONLY (pull request 19, ran on a PAL FX2): XAVC S 4K 25p 4:2:2 10-bit records HEVC (two code
   words of appFw.so), and --hevc25 adds those two steps to og2560, og57, their S-I forms, og5760x4224 and og6144x3968 (and takes them back first
   in their put backs)
+  python fx2_apply.py play57 | putback-play57  [--dry-run]               in-camera PLAYBACK of 10-bit 5.7K clips. Switch on STILL only: do not enter MOVIE
+  or record while it is applied; finish with a 10-second battery pull. What has run on a camera: README, "In-camera playback of 5.7K clips"
   python fx2_apply.py clear-57k-setting  [--dry-run]                     (2026-12-23) clear the scaler unit-count setting that the 5.7K, 6.9K and
   beyond-5.7K steps of kits before 1.4 left behind: the read-only check, then UC16, which writes 0 only if the byte reads 3. The camera SAVES that
   setting (a battery pull does not clear it): switch off with the power switch afterwards. The put backs of those states end with the same step
@@ -197,6 +199,11 @@ def nr_steps(applying, nr_off, nrv_off, nrs_off, lim28_off, standalone=False):
     lim = lim28_off
     seq = (("YV16",) if nrv else ()) + (("YZ16",) if (nrs and lim) else ("Y16",) if nrs else ("YU16",) if lim else ())
     return seq if applying else tuple(k[:-2] + "17" for k in reversed(seq))
+# In-camera playback of 10-bit 5760x3840 clips: K19 (without it the player refuses a 5760-wide clip), one word of libmpr.so (PL19: the 8K stream type)
+# and three instructions of av-cam.bin (PL29: one late picture does not end such a clip with an error). Put back in the opposite order: PL30 wants PL19's
+# and K19's bytes in memory, and K20 does not know the other words. Not a recording state: no sensor, size or screen step.
+PLAY57 = {"play57": ("K19", "PL19", "PL29"), "putback-play57": ("PL30", "PL20", "K20")}
+STEPS.update(PLAY57)
 HEVC_STEPS, HEVC_PUTBACK = ("rdD", "s25D"), ("s25E", "rdE")
 PAL_ONLY_FORMS = tuple(BEYOND) + ("hevc25", "putback-hevc25") + tuple("putback-" + f[2:] for f in BEYOND)
 # the forms --hevc25 goes with: a state with an encoder step and the screen step, or its put back (4:2:0 8-bit sizes stay AVC: the word only
@@ -271,6 +278,33 @@ MENU_LINES = (
     "  A custom key stays assigned after a cold boot but then does nothing. The file does not change: the rear screen only.",
     "  Before a put back without a cold boot: choose 3:2 in the menu, then run the put back with --dsq-menu.",
     "  Please report: what each choice shows in movie and on stills, the custom key, and whether the focus frames sit on the subject.")
+
+
+# the two playback forms' texts: before the YES, and after the last step
+PLAY57_LINES = {
+    "play57": (
+        "This is play57 (K19 + PL19 + PL29): it makes the camera play its own 10-bit 5760x3840 (5.7K) clips.",
+        "  K19 + PL19 ran on one FX2 (2026-12-16, 23.98p): the clip played, then stopped with an error two pictures before its end. PL29 lets the player wait",
+        "  ONE picture longer for such a clip. README.md says whether PL29 has run on a camera. It changes three instructions of the camera's video code:",
+        "  nothing may be playing, so leave playback first.",
+        "  STILL ONLY: do NOT enter MOVIE and do NOT record in this state. The encoder step is in without its sensor and size steps. Finish with a 10-second battery pull.",
+        "  Start from a battery pull (10 seconds), switched on with the switch on STILL. The session stops if the check finds any other open gate step; it cannot see the XAVC S-I and HEVC 25p steps.",
+        "  THE CARD: a spare card, fully backed up, with one normal 4K clip and one short 10-bit 5.7K clip, both recorded by this camera. Keep OFF the card:",
+        "  8-bit 5.7K clips, 5.7K clips made with --no-meta, and 5760x4224 clips. NEVER use Recover Image DB on a card with 5.7K clips: if the camera offers it, decline.",
+        "  THE RISK: playback may freeze the camera until the battery is taken out, show a black or broken picture, or restart the camera."),
+    "putback-play57": (
+        "It takes back play57: PL30 first, then PL20, then K20 (K20 does not know the words of the other two). The put back has run in emulation only.",
+        "  Switch on STILL, not in playback. If a clip was played in this state, or anything went wrong: do not use this, take the battery out for 10 seconds.")}
+PLAY57_AFTER = {
+    "play57": (
+        ">>> STILL ONLY: do NOT enter MOVIE and do NOT record. Unplug USB (and HDMI); use the rear screen.",
+        ">>> Play the normal 4K clip to its end. If it misbehaves, stop. Then play the 5.7K clip ONCE, to its end, and film the screen. Do not pause, scrub, zoom or grab a photo.",
+        ">>> After ANY failure do not play a second clip. Frozen: wait until the card light is off, then take the battery out for 10 seconds (the power switch is not enough).",
+        "    If it still answers: leave playback, run dump_info on STILL, then the battery. If it restarted by itself: STILL, dump_info, and only then the battery.",
+        ">>> To finish, also when it worked: battery out for 10 seconds, before any recording.",
+        "    Do not use putback-57 here: it says DONE but leaves words of this state. Please send the film and the newest folders in camera_private."),
+    "putback-play57": (
+        "The three instructions, the playback word and the encoder step are stock again. To be sure, take the battery out for 10 seconds all the same.",)}
 
 
 def last_family():
@@ -473,9 +507,56 @@ def plan_for(steps, applying):
     return (("check",) if applying else ()) + tuple(steps)
 
 
-def engine(name="one_session"):
+def play57_gate(what, facts):
+    """(ok, text) for the check that starts play57 and putback-play57. Stricter than VERDICT READY, which also passes a camera holding another open gate
+    state: here every sensor, size, buffer and screen site must be stock, and the encoder side stock (play57 only) or exactly K19's.
+    The check does not read the words of PL19 and PL29: K19 alone and the whole play57 state look the same to it."""
+    s3, applies = facts["s3"], not what.startswith("putback-")
+    if not (facts.get("header_ok") and facts.get("complete") and s3.get("identity_same", 0) > 0 and not s3.get("identity_differs") and s3["coprocessor_sites"]):
+        return False, "the check did not identify an ILME-FX2 1.01 (%s)" % s3.get("verdict", "no verdict")
+    cs = fx2_run.camera_state(s3)
+    records = {"stored_record": cs["stored_record_0x8c0"], "pal_stored_record": cs["stored_record_0x880"]}     # the camera fills these: the designs' bytes decide
+    other = [x["name"] for x in s3["coprocessor_sites"] if x["state"] != "STOCK" and (x["name"] not in records or records[x["name"]] == "TARGET")]
+    if other:
+        return False, "another open gate step is in memory, or the check could not read a site (%s). Battery out for 10 seconds, then run this again" % ", ".join(other[:6])
+    if cs["encoder_side"].startswith("applied (K19,"):
+        return True, "the encoder step K19 is in memory, everything else the check reads is stock"
+    if applies and s3.get("ready") and cs["encoder_side"] == "stock" and all(ln.endswith("  STOCK") for ln in s3["libmpr_sites"]):
+        return True, "everything the check reads is stock"
+    return False, "the encoder side is: %s. %s" % (cs["encoder_side"], "Battery out for 10 seconds, then run this again" if applies else
+                                                   "There is no K19 to put back, so nothing was done. Battery out for 10 seconds returns everything to stock")
+
+
+def play57_check(encoder="stock", changed=()):
+    """The read-only check's answer for the simulated camera: every site stock but the names in `changed`; encoder "stock", "K19" or "M19"."""
+    out = ["fx2read fx2read_v5 check for ILME-FX2 1.01; read-only (simulated)"] + ["identity %d (simulated)  SAME as the 1.01 update" % k for k in range(7)]
+    out += ["site %s %s len 4 bytes 00000000  %s" % (x["name"], "0x0", "TARGET" if x["name"] in changed else "STOCK") for x in fx2_run.expected()["cp_sites"]]
+    held = fx2_run.reference()["encoder_states"].get(encoder)
+    sites = held or fx2_run.reference()["encoder_states"]["K19"]
+    out += ["av %s bytes %s  %s" % (a, b if held else "00", "OTHER" if held else "STOCK") for a, b in sites["av"].items()]
+    out += ["lm %s at 0x0 bytes %s  %s" % (a, b if held else "00", "OTHER" if held else "STOCK") for a, b in sites["lm"].items()]
+    return ("\n".join(out + ["VERDICT NOT READY" if held else "VERDICT READY (simulated)", "== done"]) + "\n").encode()
+
+
+def play57_selftest(what):
+    """play57_gate against simulated checks of the states it must take and the ones it must refuse."""
+    fx2_run.use("check")
+    form = what.removeprefix("putback-")
+    both, none = (True, True), (False, False)
+    for text, answer, want in [("everything stock", play57_check(), (True, False)), ("K19 in memory", play57_check("K19"), both), ("M19 (--no-meta) in memory", play57_check("M19"), none)] + \
+            [("%s changed, encoder %s" % (n, e), play57_check(e, (n,)), none) for e in ("stock", "K19")
+             for n in ("S0", "pal_S0", "record_left", "stored_record", "pal_stored_record", "outsize", "rawbuf_size0", "screen0", "fehold")] + \
+            [("a check cut short", play57_check()[:-9], none), ("an identity line that differs", play57_check().replace(b"SAME as", b"DIFFERS from", 1), none)]:
+        got = tuple(play57_gate(w, fx2_run.check_result(answer))[0] for w in (form, "putback-" + form))
+        if got != want:
+            raise SystemExit("STOP: the gate's self-test failed (%s: %s). Nothing was sent to any device." % (text, got))
+        say("PASS  gate: %s: %s %s, putback-%s %s" % (text, *(x for g in got for x in (form, "goes on" if g else "stops, nothing written"))))
+
+
+def engine(name="one_session", what=None):
     """one_session.py, fx2_batch.py and this kit's adapter: KitAdapter with fx2_batch.py's step texts and its judge for the check (and the
-    app-code steps); a write step is judged as KitAdapter does (DONE or NOTHING TO DO; an undo that did not complete always stops)."""
+    app-code steps); a write step is judged as KitAdapter does (DONE or NOTHING TO DO; an undo that did not complete always stops).
+    what: the form; for play57 and its put back the check is judged by play57_gate."""
     import one_session as osn
     import fx2_batch as B
 
@@ -486,13 +567,15 @@ def engine(name="one_session"):
         def judge(self, step, facts):
             if step in fx2_run.WRITE_STEPS:
                 return osn.KitAdapter.judge(self, step, facts)
+            if what in PLAY57:
+                return (*play57_gate(what, facts), False)
             ok, text = B.step_ok(step, facts)
             return ok, text, False
     return osn, B, Fx2Adapter(fx2_run.R, c, fx2_run, name=name)
 
 
 @contextlib.contextmanager
-def simulated_check(B):
+def simulated_check(B, what=None):
     """While the engine runs the plan on the simulated camera: the check library answers with fx2_batch.simulated_check(), as in
     fx2_batch.simulate_batch (the canned answer has no identity lines, which the check's rule requires). fx2_run.use() hands
     fx2_run.run_helper to the runner at each step; the runner calls it only for the simulated camera, never for a real one."""
@@ -500,6 +583,8 @@ def simulated_check(B):
 
     def helper(data):
         if fx2_run.WHICH == "check":
+            if what in PLAY57:                             # (READY also with K19: the runner's own self-test of the check asks for it; play57_gate does not)
+                return play57_check("K19" if what.startswith("putback-") else "stock").replace(b"VERDICT NOT READY", b"VERDICT READY"), "replayed"
             return B.simulated_check(), "replayed"
         if fx2_run.WHICH in fx2_run.APP_CODE_STEPS:        # as fx2_batch.simulate_batch: these steps print no identity section, only their header and verdict
             name = "rdhevc" if fx2_run.WHICH.startswith("rd") else "s25hevc"
@@ -515,7 +600,7 @@ def simulated_check(B):
             fx2_run.R.run_helper = real
 
 
-def offline(mode, plan, one):
+def offline(mode, plan, one, what=None):
     """--dry-run or --selftest of each step (fx2_run.py), then (one session) the whole plan as ONE session on the simulated camera."""
     for k in plan:
         say()
@@ -525,9 +610,16 @@ def offline(mode, plan, one):
         if r.returncode:
             raise SystemExit("STOP: %s %s failed. Nothing was sent to any device." % (k, mode))
     if one:
-        osn, B, ad = engine()
-        with simulated_check(B):
+        if what in PLAY57:
+            say()
+            play57_selftest(what)
+        osn, B, ad = engine(what=what)
+        with simulated_check(B, what):
             libs = osn.libraries(list(plan), ad)
+            if what in PLAY57:                       # as run_live does before the camera
+                for step in plan:
+                    ad.prepare(step)
+                    ad.offline_checks(step, libs[step])
             good, bad = osn.selftest(list(plan), libs, ad)
         say()
         for line in good:
@@ -550,7 +642,7 @@ def one_session_apply(what, plan, applying, family):
         ready = False
     if not ready:
         raise SystemExit("The camera did not show up as a USB drive. Nothing was sent.")
-    osn, B, ad = engine("fx2_one_session_%s" % what.replace("-", "_"))
+    osn, B, ad = engine("fx2_one_session_%s" % what.replace("-", "_"), what)
     R = fx2_run.R
     say()
     say("All %d steps in ONE USB connection (no replug)%s. Each library is the pinned one; the session stops at the first step that is"
@@ -561,7 +653,7 @@ def one_session_apply(what, plan, applying, family):
     R.KNOWN_LIBS.update({pin[1]: pin[0] for pin in fx2_run.PINS.values()})   # as fx2_batch.py: any library of this kit left by a cut-off session
     B.FAMILY = family                                  # the check in the connection must read the camera as this family (None: not asked)
     try:
-        with simulated_check(B):
+        with simulated_check(B, what):
             libs = osn.libraries(list(plan), ad)
             res = osn.run_live(list(plan), libs, ad, FIRMWARE, first_clear=last_result_sha(),
                                record={"model": fx2_run.MODEL, "form": what, "family": family,
@@ -596,7 +688,7 @@ def one_session_apply(what, plan, applying, family):
         if k == "L13" and "nothing is written" in " ".join(f.get("problem_lines", []) + [str(f.get("outcome_line"))]):
             say("L13 refuses while the movie memory is still laid out the stock way: cold boot with the switch on STILL, then apply again.")
         menu_hint(k)
-        if n > 1 and what != CLEAR57_FORM:             # (with the check first, the first write is the session's second library)
+        if n > 1 and what not in PLAY57 and what != CLEAR57_FORM:             # (with the check first, the first write is the session's second library)
             say("If the camera does not take a second library in one session: cold boot it and run this again with --replug.")
     say("Please send the newest folders in camera_private.")
     raise SystemExit(1)
@@ -651,6 +743,8 @@ def main():
         raise SystemExit("--movie-check and --no-movie-check do not go together. Nothing was sent.")
     if a.dry_run and a.selftest:
         raise SystemExit("--dry-run and --selftest: choose one. Nothing was sent.")
+    if a.what in PLAY57 and (a.replug or a.movie_check):
+        raise SystemExit("%s goes in one USB session, on STILL only: leave out --replug and --movie-check. Nothing was sent." % a.what)
     if a.what == CLEAR57_FORM and (a.replug or a.movie_check or a.nr_off or a.nrv_off or a.nrs_off or a.lim28_off):
         raise SystemExit("%s goes alone, in one USB session: leave out --replug, --movie-check and the noise reduction options. Nothing was sent." % a.what)
     movie = a.movie_check                            # FX2: off unless asked for
@@ -728,7 +822,7 @@ def main():
             raise SystemExit("--dsq-menu goes with a form that has the screen step S16 (apply, screen, squeeze, og2560, og57, og2560si, og57si) or "
                              "its put back S17 (putback, screen-putback, putback-2560, putback-57 and the S-I put backs), not with --no-screen: the "
                              "menu drives the preview lines S16 sets up. Nothing was sent.")
-    applying = a.what in ("apply", "screen", "nr-off") + TESTS
+    applying = a.what in ("apply", "screen", "nr-off", "play57") + TESTS
     closing = a.what in ("apply", "screen") + TESTS
     any_nr = a.nr_off or a.nrv_off or a.nrs_off or a.lim28_off
     if a.what in NR_STATES:
@@ -741,7 +835,7 @@ def main():
         p = fx2_run.S3 / name
         if not p.is_file() or c.sha256(p.read_bytes()) != sha:
             raise SystemExit("%s is missing or is not the pinned build. Nothing was sent." % name)
-    plan = steps if a.replug else plan_for(steps, applying or a.what == CLEAR57_FORM)
+    plan = steps if a.replug else plan_for(steps, applying or a.what in PLAY57 or a.what == CLEAR57_FORM)     # (putback-play57 starts with the check too)
     say("FX2 1.01, %s%s: %d steps, %s" % (a.what, " (PAL: mode 0x880, 25p)" if family == "PAL" else "", len(steps),
                                          "each in its own USB session, with a replug in between (--replug)" if a.replug else
                                          "all in ONE USB session" + (", after the read-only check in the same session" if plan[0] == "check" else "")))
@@ -750,7 +844,7 @@ def main():
     if closing and movie:
         say("  then one read-only session (dump) on MOVIE: the sensor's state and the panel type for the first FX2 results. Nothing is written in it.")
     if offline_mode:
-        return offline("--dry-run" if a.dry_run else "--selftest", plan, one=not a.replug)
+        return offline("--dry-run" if a.dry_run else "--selftest", plan, one=not a.replug, what=a.what)
     chk = last_check()
     if applying and a.replug and (chk is None or not chk[1]):
         raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first and get VERDICT READY (or leave out --replug: "
@@ -811,6 +905,9 @@ def main():
         say("  (17 December 2026).")
     elif a.what == "nr-off":
         say("Noise reduction levers (video): %s. Works standalone or together with open gate." % ", ".join(steps))
+    elif a.what in PLAY57:
+        for line in PLAY57_LINES[a.what]:
+            say(line)
     elif applying:
         say("On the FX2 this state CRASHES on MOVIE entry (2026-11-25 and 2026-11-26: a forced exception and a restart to stock). The first failing")
         say("  step is L16 after L5. Use open_gate_squeezed (works) or the fourth kit's open_gate_3840x2560_test instead.")
@@ -873,10 +970,14 @@ def main():
             say("Please send the newest folders in camera_private.")
             raise SystemExit(1)
     say()
-    say("All %d steps passed (%s)%s." % (len(steps), a.what, "" if a.replug else ", in one USB connection" + (" after the read-only check" if applying else "")))
+    say("All %d steps passed (%s)%s." % (len(steps), a.what, "" if a.replug else ", in one USB connection" + (" after the read-only check" if plan[0] == "check" else "")))
     if any(k in NR_STEPS_SET for k in steps):
         say("Noise reduction levers %s: %s. A cold boot (battery out for 10 seconds) or putback returns them to stock."
             % ("applied" if applying else "put back", ", ".join(k for k in steps if k in NR_STEPS_SET)))
+    if a.what in PLAY57:
+        for line in PLAY57_AFTER[a.what]:
+            say(line)
+        return
     if a.what == CLEAR57_FORM:
         say("The setting is at the camera's own value in memory (if UC16 said NOTHING TO DO, it was there already).")
         for line in CLEAR57_SAVE_STEPS:
