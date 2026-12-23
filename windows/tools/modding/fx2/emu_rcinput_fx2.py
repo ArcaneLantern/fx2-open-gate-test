@@ -47,8 +47,8 @@ def design_writes(name):
     d = json.loads((DES / f"{name}.json").read_text(encoding="utf8"))
     assert d["build"] == BUILD
     if d.get("kind") == "ram_words":
-        # the memory manager's id rows of og57cp_fx2_v3 are not modelled here (build_ram_words_fx2.py og57cp opens them in the FX2's allocator):
-        # the size table and the unit-count setting are
+        # the memory manager's id rows of og57cp_fx2_v4 are not modelled here (build_ram_words_fx2.py og57cp opens them in the FX2's allocator):
+        # the size table and the split rule's instruction (0x509e44; until og57cp_fx2_v3 the unit-count setting) are
         return [(int(s["ram_address"], 16), bytes.fromhex(s["old"]), bytes.fromhex(s["new"])) for s in d["sites"]
                 if 0x18F6000 <= int(s["ram_address"], 16) < 0x18F7000 or 0x500000 <= int(s["ram_address"], 16) < 0x530000]
     return [(int(p["addr"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])) for p in d["patches"]]
@@ -126,8 +126,8 @@ def main():
     # 2026-11-27 (GitHub issue 7, 5.7K): the A7 IV's og57n_v1 / og57n880_v1 records (first scaler 5760x3840) and og57cp_v3's size word
     # (output 5760x3840), FX2 forms; PAL in mode 0x880
     res["og57n"] = run(("og57n_fx2_v1",))
-    res["og57n+og57cp (the 5.7K path)"] = run(("og57n_fx2_v1", "og57cp_fx2_v3"))
-    res["og57n880+og57cp (the 5.7K path, PAL, mode 0x880)"] = run(("og57n880_fx2_v1", "og57cp_fx2_v3"), 0x880)
+    res["og57n+og57cp (the 5.7K path)"] = run(("og57n_fx2_v1", "og57cp_fx2_v4"))
+    res["og57n880+og57cp (the 5.7K path, PAL, mode 0x880)"] = run(("og57n880_fx2_v1", "og57cp_fx2_v4"), 0x880)
     res["ogh2560880+outsz (the PAL 4K path, mode 0x880)"] = run(("ogh2560880_fx2_v1", "outsz2560_fx2_v1"), 0x880)
     for k, r in res.items():
         print("%-34s first scaler: view %dx%d, records %dx%d (%s); output %dx%d; stage %dx%d; override calls %d; prints %d"

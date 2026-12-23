@@ -1,0 +1,78 @@
+{
+ "design": "og57cp_fx2_v4",
+ "build": "fx2_101",
+ "title": "og57cp_fx2_v3 without the saved scaler unit-count byte: one instruction of the split rule in its place",
+ "kind": "ram_words",
+ "artifact": "cpapp-b.bin, RAM only (the instruction is in the file; the other words are tables the coprocessor builds after start-up)",
+ "artifact_sha256": "eba723db657117a36d9593dacf640840aca893c0d6ee5d728de9d1996b8c5e29",
+ "summary": {
+  "sites": 5,
+  "bytes": 20,
+  "output_size": [
+   5760,
+   3840
+  ]
+ },
+ "generated_by": "build/build_og57cp_volatile.py",
+ "ported_from": "og57cp_fx2_v3",
+ "split_rule": "0x509df8",
+ "saved_byte_left_alone": "0x18f62e8",
+ "status": "built; emulated only",
+ "sites": [
+  {
+   "ram_address": "0x509e44",
+   "old": "0221002c",
+   "new": "0421002c"
+  },
+  {
+   "ram_address": "0x24b9c2c",
+   "old": "28bc4b02",
+   "new": "00bd4b02"
+  },
+  {
+   "ram_address": "0x24b9c28",
+   "old": "46040000",
+   "new": "3f040000"
+  },
+  {
+   "ram_address": "0x18f60fc",
+   "old": "d9020000",
+   "new": "3f040000"
+  },
+  {
+   "ram_address": "0x18f60f8",
+   "old": "000f7008",
+   "new": "8016000f"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0x509e34",
+   "bytes": "04210ce00121062d08bf022107e00222"
+  },
+  {
+   "ram_address": "0x509e48",
+   "bytes": "18bf0421002808bf114646f2d822c0f2"
+  },
+  {
+   "ram_address": "0x509e58",
+   "bytes": "8f12127c013ad3b2022b03d851b215a2"
+  },
+  {
+   "ram_address": "0x24b9c20",
+   "bytes": "4504000020bc4b02"
+  },
+  {
+   "ram_address": "0x24b9d00",
+   "bytes": "9804000000bd4b02"
+  },
+  {
+   "ram_address": "0x24bbd00",
+   "bytes": "f2050000ffffffff"
+  },
+  {
+   "ram_address": "0x18f60f0",
+   "bytes": "000f70083e040000"
+  }
+ ]
+}

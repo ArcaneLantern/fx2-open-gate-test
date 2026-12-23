@@ -1,5 +1,5 @@
 @echo off
-set "VERSION=1.2"
+set "VERSION=1.4"
 title FX2 open gate nr_off_all_apply - kit %VERSION%
 rem FX2 (1.01): disable temporal 3DNR (YV16), spatial NR and high-ISO LIM28 limiter (YZ16) in video.
 rem WRITES into the camera's memory (not firmware, not settings). A cold boot (battery out for 10 seconds) returns it to stock.

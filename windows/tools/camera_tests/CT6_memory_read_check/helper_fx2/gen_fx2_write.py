@@ -1,3 +1,5 @@
+# The saved 5.7K setting (kit 1.4): its cause was found by jeromykovatana (https://github.com/jeromykovatana; fx30-open-gate-test issue 31).
+# Their zve10ii-open-gate-test pull request 15 has the same one-instruction form, for that camera.
 """Write the headers the A7 IV helper (helper/readcheck.c) needs to carry the FX2 1.01 designs (FX2 port, 2026-11-25).
 
   work/venv/Scripts/python.exe -I -B gen_fx2_write.py
@@ -133,18 +135,22 @@ SIZE_TABLE = (0x18F60B0, 0x18F60B0 + 0x80)
 # fehold_fx2_v1 (fourth kit): one CODE word of the resize set-up 0x51fbc0, the branch over the FX2's first-scaler override; its guards are
 # the 16 code bytes before and after (build/build_ram_words_fx2.py fehold(), which decodes them)
 FEHOLD_SITE, FEHOLD_GUARDS = (0x51FEF8, 0x51FEFC), ((0x51FEE8, 0x51FEF8), (0x51FEFC, 0x51FF0C))
-# og57cp_fx2_v3 (2026-11-27, 5.7K): the unit-count setting 0x18f62e8 (the split rule 0x509e5a reads it) with its zero neighbours as guards, the
+# og57cp_fx2_v4 (2026-12-23, 5.7K): one instruction of the split rule 0x509df8 (UNIT_RULE; its guards are the 48 code bytes around it), the
 # memory manager's id rows (0x24b94a0, 346 rows of 8 bytes and an end row) and, as guards only, the key lists after them
+UNIT_RULE, UNIT_RULE_CODE = (0x509E44, 0x509E48), (0x509E34, 0x509E68)
+# og57cp_fx2_v3 (2026-11-27) set the unit-count byte the rule reads to 3 instead. The camera saves that byte (item 0x30072), so it outlived a battery
+# pull; units0_fx2_v1 puts it back to 0 (level 16 only: level 17 would write the 3). No other design may touch it.
 SETTING = (0x18F62E8, 0x18F62EC)
 ID_ROWS = (0x24B94A0, 0x24B94A0 + 0xAD8)
 KEY_LISTS = (0x24BB4A0, 0x24BB4A0 + 0x1000)
 WORD_REGIONS = {"outsz2560_fx2_v1": ((SIZE_TABLE,), ()), "fehold_fx2_v1": ((FEHOLD_SITE,), FEHOLD_GUARDS),
-                "og57cp_fx2_v3": ((SIZE_TABLE, SETTING, ID_ROWS), ((0x18F62E0, 0x18F62F0), KEY_LISTS)),
+                "og57cp_fx2_v4": ((SIZE_TABLE, UNIT_RULE, ID_ROWS), (UNIT_RULE_CODE, KEY_LISTS)),
+                "units0_fx2_v1": ((SETTING,), ((0x18F62E0, 0x18F62F0), UNIT_RULE_CODE)),
                 # Video NR control levers (nrvoff_fx2_v1, lim28off_fx2_v1, nrslim28off_fx2_v1)
                 "nrvoff_fx2_v1": (((0x18F6384, 0x18F6388),), ((0x506FA6, 0x506FB4), (0x18F6380, 0x18F6384), (0x18F6388, 0x18F638C))),
                 "lim28off_fx2_v1": (((0x1F43380, 0x1F43384),), ((0x9A8164, 0x9A816C), (0x3B9E44, 0x3B9E4C), (0x3C4AE8, 0x3C4AF0))),
                 "nrslim28off_fx2_v1": (((0x1F43380, 0x1F43384),), ((0x9A8164, 0x9A816C), (0x3B9E44, 0x3B9E4C), (0x3C4AE8, 0x3C4AF0)))}
-WORD_REGIONS["ogan69cp_fx2_v1"] = WORD_REGIONS["og57cp_fx2_v3"]      # 2026-12-01: the 6.9K output size = og57cp_fx2_v3's sites with another size word
+WORD_REGIONS["ogan69cp_fx2_v2"] = WORD_REGIONS["og57cp_fx2_v4"]      # 2026-12-01: the 6.9K output size = og57cp_fx2_v4's sites with another size word
 LCD_REGIONS = HERE / "lcd_regions_fx2.json"         # written from the screen design's builder (site regions, guard-only regions)
 
 
@@ -272,7 +278,8 @@ if __name__ == "__main__":
     print("sites header og57n880_fx2_v1 (5.7K PAL, mode 0x880)", sites_header("og57n880_fx2_v1"))
     print("words header outsz2560_fx2_v1", words_header("outsz2560_fx2_v1"))
     print("words header fehold_fx2_v1 (fourth kit, the fallback)", words_header("fehold_fx2_v1"))
-    print("words header og57cp_fx2_v3 (5.7K: four scaler units, the 0x43f buffer row, the output size 5760x3840)", words_header("og57cp_fx2_v3"))
+    print("words header og57cp_fx2_v4 (5.7K: four scaler units, the 0x43f buffer row, the output size 5760x3840)", words_header("og57cp_fx2_v4"))
+    print("words header units0_fx2_v1 (the saved unit-count setting back to 0)", words_header("units0_fx2_v1"))
     if (DES / "lcd32dsq_fx2_v1.json").exists():
         print("words header lcd32dsq_fx2_v1", words_header("lcd32dsq_fx2_v1"))
     for n in ("ogfile2560_hs_s_fx2_v2", "ogfile2560_hs_s_fx2_v1",
@@ -286,7 +293,7 @@ if __name__ == "__main__":
     # C19/C20 (encoder, 300 Mbps / M = 1 / headers), CF19/CF20 (the classic encoder step, the A7 IV's ogfile69_v1 on the FX2's tables); modding/OG69K_PORT.md
     for n in ("ogan7008_fx2_v1", "ogan7008_880_fx2_v1"):
         print("sites header", n, sites_header(n))
-    print("words header ogan69cp_fx2_v1", words_header("ogan69cp_fx2_v1"))
+    print("words header ogan69cp_fx2_v2", words_header("ogan69cp_fx2_v2"))
     for n in ("ogfile69r300m1_fx2_v4", "ogfile69_fx2_v1"):
         print("mp header", n, mp_header(n))
     for n in ("nrvoff_fx2_v1", "lim28off_fx2_v1", "nrslim28off_fx2_v1"):

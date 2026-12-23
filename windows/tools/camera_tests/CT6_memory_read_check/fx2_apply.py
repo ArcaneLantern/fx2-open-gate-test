@@ -1,3 +1,5 @@
+# The saved 5.7K setting (kit 1.4): its cause was found by jeromykovatana (https://github.com/jeromykovatana; fx30-open-gate-test issue 31).
+# Their zve10ii-open-gate-test pull request 15 has the same one-instruction form, for that camera.
 """FX2 (ILME-FX2) firmware 1.01: apply, or put back, the open-gate state in the camera's MEMORY.
 
   python fx2_apply.py apply    [--no-screen] [--no-meta] [--dry-run] [--no-movie-session]
@@ -14,6 +16,9 @@
   python fx2_apply.py hevc25 | putback-hevc25   PAL ONLY (pull request 19, ran on a PAL FX2): XAVC S 4K 25p 4:2:2 10-bit records HEVC (two code
   words of appFw.so), and --hevc25 adds those two steps to og2560, og57, their S-I forms, og5760x4224 and og6144x3968 (and takes them back first
   in their put backs)
+  python fx2_apply.py clear-57k-setting  [--dry-run]                     (2026-12-23) clear the scaler unit-count setting that the 5.7K, 6.9K and
+  beyond-5.7K steps of kits before 1.4 left behind: the read-only check, then UC16, which writes 0 only if the byte reads 3. The camera SAVES that
+  setting (a battery pull does not clear it): switch off with the power switch afterwards. The put backs of those states end with the same step
   add --pal or --ntsc to any of these but screen / screen-putback / test1 (fifth kit, 2026-11-27): which sensor-side steps to use. Without
   either, the newest saved check says it (fx2read_v5 reads it from the camera's records), or the script asks.
   add --dsq-menu to a form with the screen step (apply, screen, squeeze, og2560, og57, og2560si, og57si) for the De-Squeeze Display menu
@@ -165,6 +170,21 @@ STEPS["og69"] = ("L13", "C5", "C16", "C19", "S16")
 STEPS["putback-69"] = ("S17", "C20", "C17", "C6", "L14")
 STEPS["nr-off"] = ("YV16", "Y16")
 STEPS["nr-putback"] = ("Y17", "YV17")
+# 2026-12-23: the output steps that until kit 1.4 set the saved scaler unit-count byte to 3 (fx2_run.py, THE SAVED 5.7K SETTING). Their put backs end with UC16,
+# so that they also undo a camera on which an earlier kit's step was applied; clear-57k-setting is UC16 alone, after the read-only check.
+SAVED57 = ("K16", "C16") + tuple(_letter + "16" for _letter in BEYOND.values())
+CLEAR57, CLEAR57_FORM = "UC16", "clear-57k-setting"
+for _form in [f for f in STEPS if f.startswith("putback-") and {k[:-2] + "16" for k in STEPS[f] if k.endswith("17")} & set(SAVED57)]:
+    STEPS[_form] = STEPS[_form] + (CLEAR57,)
+STEPS[CLEAR57_FORM] = (CLEAR57,)
+UNITS_NOTES = ("  NEW FORM, NOT YET RUN ON A CAMERA (kit 1.4, emulated only): the four scaler units now come from one changed instruction in memory, not from a",
+               "  setting that the camera saves. What is said above about earlier runs is about the earlier form. If this camera ever had 5.7K, 6.9K or a size",
+               "  beyond 5.7K from a kit before 1.4: run clear_5.7k_setting once (README, The saved 5.7K setting).")
+CLEAR57_SAVE_STEPS = ["To make it stick (the camera writes this setting to its own storage when it is switched off, and loads it at every start):",
+                      "  1. Unplug the USB cable.",
+                      "  2. Switch the camera off with the POWER SWITCH. Do not take the battery out to switch it off: the old value would stay saved.",
+                      "  3. Wait 10 seconds with the switch at OFF.",
+                      "  4. To check: take the battery out for 10 seconds, put it back, switch on, and run this once more. It must say 'nothing to do'."]
 NR_STATES = ("nr-off", "nr-putback")
 NR_STEPS_SET = ("YV16", "YV17", "Y16", "Y17", "YU16", "YU17", "YZ16", "YZ17")
 
@@ -537,6 +557,7 @@ def one_session_apply(what, plan, applying, family):
         % (len(plan), ", the read-only check first" if plan[0] == "check" else ""))
     say("not DONE or NOTHING TO DO. Before it, the whole plan runs on the simulated camera, and each library passes its own refusals and self-test.")
     known = dict(R.KNOWN_LIBS)
+    R.KNOWN_LIBS.update(fx2_run.EARLIER_LIBS)
     R.KNOWN_LIBS.update({pin[1]: pin[0] for pin in fx2_run.PINS.values()})   # as fx2_batch.py: any library of this kit left by a cut-off session
     B.FAMILY = family                                  # the check in the connection must read the camera as this family (None: not asked)
     try:
@@ -569,12 +590,13 @@ def one_session_apply(what, plan, applying, family):
     else:
         written = rec.get("done", 0) - (1 if plan[0] == "check" else 0)
         say("STOPPED at step %d (%s): %s." % (n, k, res.get("one_session_stop") or "see the lines above"))
-        say("The %d step(s) before it are %s, the rest are not. To be sure of the camera's state: cold boot it (battery out for 10 seconds)."
-            % (written, "applied" if applying else "put back"))
+        if what != CLEAR57_FORM:
+            say("The %d step(s) before it are %s, the rest are not. To be sure of the camera's state: cold boot it (battery out for 10 seconds)."
+                % (written, "applied" if applying else "put back"))
         if k == "L13" and "nothing is written" in " ".join(f.get("problem_lines", []) + [str(f.get("outcome_line"))]):
             say("L13 refuses while the movie memory is still laid out the stock way: cold boot with the switch on STILL, then apply again.")
         menu_hint(k)
-        if n > 1:                                    # (with the check first, the first write is the session's second library)
+        if n > 1 and what != CLEAR57_FORM:             # (with the check first, the first write is the session's second library)
             say("If the camera does not take a second library in one session: cold boot it and run this again with --replug.")
     say("Please send the newest folders in camera_private.")
     raise SystemExit(1)
@@ -587,6 +609,8 @@ def menu_hint(k):
         say("  (the menu's put back U38 goes first). Or cold boot: battery out for 10 seconds.")
     elif k == DSQ_MENU:
         say("The steps before the menu step are applied and work without it (Sony's De-Squeeze Display stays as S16 set it).")
+    elif k == CLEAR57:
+        say("If it says 'nothing is written': the saved 5.7K setting holds neither 3 nor the camera's own 0, or its surroundings are not as expected.")
     elif k == DSQ_MENU_PUTBACK:
         say("Nothing after the menu's put back was run. To be sure of the camera's state: cold boot it (battery out for 10 seconds).")
 
@@ -627,6 +651,8 @@ def main():
         raise SystemExit("--movie-check and --no-movie-check do not go together. Nothing was sent.")
     if a.dry_run and a.selftest:
         raise SystemExit("--dry-run and --selftest: choose one. Nothing was sent.")
+    if a.what == CLEAR57_FORM and (a.replug or a.movie_check or a.nr_off or a.nrv_off or a.nrs_off or a.lim28_off):
+        raise SystemExit("%s goes alone, in one USB session: leave out --replug, --movie-check and the noise reduction options. Nothing was sent." % a.what)
     movie = a.movie_check                            # FX2: off unless asked for
     offline_mode = a.dry_run or a.selftest
     steps = STEPS[a.what]
@@ -715,7 +741,7 @@ def main():
         p = fx2_run.S3 / name
         if not p.is_file() or c.sha256(p.read_bytes()) != sha:
             raise SystemExit("%s is missing or is not the pinned build. Nothing was sent." % name)
-    plan = steps if a.replug else plan_for(steps, applying)
+    plan = steps if a.replug else plan_for(steps, applying or a.what == CLEAR57_FORM)
     say("FX2 1.01, %s%s: %d steps, %s" % (a.what, " (PAL: mode 0x880, 25p)" if family == "PAL" else "", len(steps),
                                          "each in its own USB session, with a replug in between (--replug)" if a.replug else
                                          "all in ONE USB session" + (", after the read-only check in the same session" if plan[0] == "check" else "")))
@@ -730,7 +756,9 @@ def main():
         raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first and get VERDICT READY (or leave out --replug: "
                          "the check then runs in the same session). Nothing was sent." % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
     say()
-    say("This WRITES into the running camera's memory (not its firmware, not its settings).")
+    say("This WRITES into the running camera's memory (not its firmware%s)." % (", not its settings" if CLEAR57 not in steps else ""))
+    if CLEAR57 in steps and a.what != CLEAR57_FORM:
+        say("  Its last step (UC16) looks at one setting that the camera saves, which the 5.7K-family steps of kits before 1.4 left at 3, and puts it back to 0.")
     if a.what in NEWKIT:                             # pull requests 18 / 19 (2026-12-01: forms of this kit)
         say("This is %s (%s): %s" % (a.what, " + ".join(steps), NEWKIT[a.what]))
         say("  Camera settings: NTSC/PAL Selector PAL, File Format XAVC S 4K, 25p, APS-C/Super 35 Off, S&Q off, SteadyShot Off for a first run.")
@@ -773,6 +801,14 @@ def main():
         say("  A restart is possible and harmless (the patch is gone after it). Each step writes nothing unless its bytes are exactly the stock bytes.")
         if a.what == "squeeze":
             say("  (squeeze works on FX2s, NTSC with L5 and PAL with Q5, GitHub issues 1 and 5.)")
+    elif a.what == CLEAR57_FORM:
+        say("The 5.7K, 6.9K and beyond-5.7K steps of kits before 1.4 set one byte (how many scaler units the camera uses) that the camera SAVES when it is")
+        say("  switched off. Taking the battery out does not clear it. With it left behind, a mode that runs on fewer scaler units can restart the camera:")
+        say("  on a tester's FX30, S&Q in HD at 240 fps did.")
+        say("  This writes that byte back to the camera's own 0, and only if it reads 3. If it is 0 already it says NOTHING TO DO.")
+        say("  Cold boot first (battery out for 10 seconds) if an open-gate state is applied: a 5.7K state of an earlier kit needs the byte.")
+        say("  Emulated; THIS STEP HAS NOT RUN ON A CAMERA YET. The same byte set to 0 over USB, then a switch-off with the power switch, cured that FX30")
+        say("  (17 December 2026).")
     elif a.what == "nr-off":
         say("Noise reduction levers (video): %s. Works standalone or together with open gate." % ", ".join(steps))
     elif applying:
@@ -781,6 +817,9 @@ def main():
         say("  Each step writes nothing unless its bytes are exactly the FX2 1.01 stock bytes.")
     else:
         say("It has to follow an apply of this kit.")
+    if set(steps) & set(SAVED57):
+        for line in UNITS_NOTES:
+            say(line)
     if a.si_hevc:
         say("--si-hevc: XAVC S-I 4K is recorded as HEVC (H.265) with I pictures only (%s). The camera menu stays on XAVC S-I 4K 4:2:2 10-bit (24p 240M / 25p 250M);"
             % ("O19, 3840x2560" if "2560" in a.what else "R19, 5760x3840"))
@@ -792,8 +831,11 @@ def main():
     if DSQ_MENU in steps:
         say("The last step (U37, --dsq-menu) adds the De-Squeeze Display menu: built and emulated on the FX2's own code, NOT YET RUN ON AN FX2.")
         say("  It writes nothing unless every site it changes is exactly as in the FX2 1.01 file. If it stops, the steps before it stay applied.")
-    say("A cold boot (battery out for 10 seconds) returns the camera to stock. The power switch alone does NOT: it puts back the image processor's")
-    say("steps but keeps the encoder step, a mixed state not to record in. So KEEP THE CAMERA SWITCHED ON from now until the script says it is finished.")
+    if a.what == CLEAR57_FORM:
+        say("KEEP THE CAMERA SWITCHED ON from now until the script says it is finished.")
+    else:
+        say("A cold boot (battery out for 10 seconds) returns the camera to stock. The power switch alone does NOT: it puts back the image processor's")
+        say("steps but keeps the encoder step, a mixed state not to record in. So KEEP THE CAMERA SWITCHED ON from now until the script says it is finished.")
     if a.what == "apply" or a.what in TESTS:
         say("Before you go on: the switch on %s, a charged battery," % STILL)
         say("and a camera that was cold booted and has not been on MOVIE or S&Q since. (If it starts on MOVIE: set the switch to STILL,")
@@ -835,6 +877,15 @@ def main():
     if any(k in NR_STEPS_SET for k in steps):
         say("Noise reduction levers %s: %s. A cold boot (battery out for 10 seconds) or putback returns them to stock."
             % ("applied" if applying else "put back", ", ".join(k for k in steps if k in NR_STEPS_SET)))
+    if a.what == CLEAR57_FORM:
+        say("The setting is at the camera's own value in memory (if UC16 said NOTHING TO DO, it was there already).")
+        for line in CLEAR57_SAVE_STEPS:
+            say(line)
+        return
+    if CLEAR57 in steps:
+        say("The last step (UC16) looked at the saved 5.7K setting. If it wrote (DONE, not NOTHING TO DO), the change must still be saved by the camera:")
+        for line in CLEAR57_SAVE_STEPS[1:4]:
+            say(line)
     if a.what == "apply":
         if a.no_meta:
             say("The files' MP4 headers say 3840x2160 (--no-meta): editors may open them squeezed; a remux to 3840x2560 fixes that.")

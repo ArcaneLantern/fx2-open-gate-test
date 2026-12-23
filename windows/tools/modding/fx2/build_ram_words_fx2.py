@@ -159,6 +159,8 @@ def fehold():
     print(f"{name}: site {sites[0]['ram_address']} {sites[0]['old']} -> {sites[0]['new']}; guards {[g['ram_address'] for g in guards]}")
 
 
+# 2026-12-23: the kit no longer uses what this part writes. og57cp_fx2_v4 and ogan69cp_fx2_v2 (modding/designs) leave the unit-count setting alone, because
+# the camera saves it, and change one instruction of the split rule instead: 0x509e44, 0221002c -> 0421002c. Their other words are the ones below.
 # og57cp_fx2_v3 (2026-11-27, GitHub issue 7: 5.7K on the FX2). The A7 IV's og57cp_v3 (F906: the real 5760x3840 file), through the A7C II's
 # og57cp_c2_v3; the FX2's addresses:
 #   - unit-count setting: the FX2's split rule (0x509e5a: movw/movt 0x18f62d8, ldrb [r2, #0x10], the table {1, 2, 4} at 0x509ebc: the A7C II's

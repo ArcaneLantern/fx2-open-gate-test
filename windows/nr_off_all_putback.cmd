@@ -1,5 +1,5 @@
 @echo off
-set "VERSION=1.2"
+set "VERSION=1.4"
 title FX2 open gate nr_off_all_putback - kit %VERSION%
 rem FX2 (1.01): put temporal 3DNR (YV17), spatial NR and high-ISO LIM28 limiter (YZ17) back to stock.
 rem WRITES into the camera's memory (not firmware, not settings). A cold boot (battery out for 10 seconds) returns it to stock.

@@ -268,6 +268,7 @@ def main():
     import ct1_stage2_service as service
     # A library of THIS kit left on the service partition by a session that was cut off (seen 2026-11-27: S16's write got no answer, the file
     # stayed, and survives a battery pull) is deleted by the runner's own remove_leftover and the batch goes on. Anything else still stops it.
+    R.KNOWN_LIBS.update(F.EARLIER_LIBS)
     R.KNOWN_LIBS.update({pin[1]: pin[0] for pin in F.PINS.values()})
     first_clear = F.last_saved_sha()
     with c.Session("fx2_batch_%s" % a.plan, test="CT6") as session:
