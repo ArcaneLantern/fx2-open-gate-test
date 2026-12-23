@@ -9,7 +9,7 @@
 cd "$(dirname "$0")" || exit 1
 VERSION="1.4"
 printf '\033]0;%s\007' "FX2 open gate playback_5760x3840 - kit $VERSION"
-echo "==== FX2 open gate playback_5760x3840, kit $VERSION: fx2_apply.py 539e9673c9b4 ===="
+echo "==== FX2 open gate playback_5760x3840, kit $VERSION: fx2_apply.py ab3ccea9e3c6 ===="
 echo "FX2 open gate test kit $VERSION (build 9bfdcfe4d638ff0aebefe4f1bc7fb27f) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern"
 echo "GPL-3.0-only with additional terms (see NOTICE). No warranty: patching a camera is at your own risk."
 exec "$PWD/run.sh" apply play57 "$@"

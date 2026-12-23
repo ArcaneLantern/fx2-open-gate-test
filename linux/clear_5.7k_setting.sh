@@ -13,7 +13,7 @@
 VERSION="1.4"
 export KIT_LAUNCHER="FX2 clear the saved 5.7K setting" KIT_VERSION="$VERSION"
 printf '\033]0;%s\007' "FX2 clear the saved 5.7K setting - kit $VERSION"
-echo "==== FX2 clear the saved 5.7K setting, kit $VERSION: fx2_apply.py 539e9673c9b4 ===="
+echo "==== FX2 clear the saved 5.7K setting, kit $VERSION: fx2_apply.py ab3ccea9e3c6 ===="
 echo "FX2 open gate test kit $VERSION (build 9bfdcfe4d638ff0aebefe4f1bc7fb27f) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern"
 echo "GPL-3.0-only with additional terms (see NOTICE). No warranty: patching a camera is at your own risk."
 set -euo pipefail

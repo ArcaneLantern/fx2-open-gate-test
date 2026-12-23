@@ -8,7 +8,7 @@ set "VERSION=1.4"
 title FX2 open gate nr_off_putback - kit %VERSION%
 echo FX2 open gate test kit %VERSION% (build 9bfdcfe4d638ff0aebefe4f1bc7fb27f) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern
 echo GPL-3.0-only with additional terms (see NOTICE). No warranty: patching a camera is at your own risk.
-rem FX2 (1.01): put temporal 3DNR (YV17) and spatial NR (Y17) back to stock.
+rem FX2 (1.01): put spatial NR (Y17) back to stock.
 rem WRITES into the camera's memory (not firmware, not settings). A cold boot (battery out for 10 seconds) returns it to stock.
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (

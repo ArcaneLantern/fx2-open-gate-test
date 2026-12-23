@@ -176,8 +176,10 @@ STEPS["putback-hevc25"] = ("s25E", "rdE")
 # only, headers 6912x2880; --no-meta: CF19, the classic step that recorded on the A7 IV), S16. NOT YET RUN ON AN FX2.
 STEPS["og69"] = ("L13", "C5", "C16", "C19", "S16")
 STEPS["putback-69"] = ("S17", "C20", "C17", "C6", "L14")
-STEPS["nr-off"] = ("YV16", "Y16")
-STEPS["nr-putback"] = ("Y17", "YV17")
+# Noise reduction off: the spatial stage (Y), the high-ISO limiter (YU), both together (YZ). The temporal step (nrvoff_fx2_v1) is NOT offered: its byte 0x18f6385
+# lies in the same block that the camera saves as the 5.7K setting (0x18f62d8, item 0x30072), so a battery pull would not undo it.
+STEPS["nr-off"] = ("Y16",)
+STEPS["nr-putback"] = ("Y17",)
 # 2026-12-23: the output steps that until kit 1.4 set the saved scaler unit-count byte to 3 (fx2_run.py, THE SAVED 5.7K SETTING). Their put backs end with UC16,
 # so that they also undo a camera on which an earlier kit's step was applied; clear-57k-setting is UC16 alone, after the read-only check.
 SAVED57 = ("K16", "C16") + tuple(_letter + "16" for _letter in BEYOND.values())
@@ -194,16 +196,15 @@ CLEAR57_SAVE_STEPS = ["To make it stick (the camera writes this setting to its o
                       "  3. Wait 10 seconds with the switch at OFF.",
                       "  4. To check: take the battery out for 10 seconds, put it back, switch on, and run this once more. It must say 'nothing to do'."]
 NR_STATES = ("nr-off", "nr-putback")
-NR_STEPS_SET = ("YV16", "YV17", "Y16", "Y17", "YU16", "YU17", "YZ16", "YZ17")
+NR_STEPS_SET = ("Y16", "Y17", "YU16", "YU17", "YZ16", "YZ17")
 
 
-def nr_steps(applying, nr_off, nrv_off, nrs_off, lim28_off, standalone=False):
+def nr_steps(applying, nr_off, nrs_off, lim28_off, standalone=False):
     """Noise-reduction steps in apply (forward) or put-back (reverse) order; spatial + LIM28 share YZ16/YZ17."""
-    any_flag = nr_off or nrv_off or nrs_off or lim28_off
-    nrv = nrv_off or nr_off or (standalone and not any_flag)
+    any_flag = nr_off or nrs_off or lim28_off
     nrs = nrs_off or nr_off or (standalone and not any_flag)
     lim = lim28_off
-    seq = (("YV16",) if nrv else ()) + (("YZ16",) if (nrs and lim) else ("Y16",) if nrs else ("YU16",) if lim else ())
+    seq = ("YZ16",) if (nrs and lim) else ("Y16",) if nrs else ("YU16",) if lim else ()
     return seq if applying else tuple(k[:-2] + "17" for k in reversed(seq))
 # In-camera playback of 10-bit 5760x3840 clips: K19 (without it the player refuses a 5760-wide clip), one word of libmpr.so (PL19: the 8K stream type)
 # and three instructions of av-cam.bin (PL29: one late picture does not end such a clip with an error). Put back in the opposite order: PL30 wants PL19's
@@ -747,8 +748,7 @@ def main():
     ap.add_argument("--replug", action="store_true", help="the old way: each step in its own USB session, with an unplug and replug of the cable in between "
                                                           "(and the newest SAVED check must say READY). Without it every step goes in ONE USB session, "
                                                           "after the read-only check in the same session, as fx2_batch.py sends its plans (since 2026-11-29)")
-    ap.add_argument("--nr-off", action="store_true", help="disable temporal 3DNR (YV16/YV17) and spatial NR (Y16/Y17) in video")
-    ap.add_argument("--nrv-off", action="store_true", help="disable temporal 3DNR (YV16/YV17) in video")
+    ap.add_argument("--nr-off", action="store_true", help="disable spatial NR (Y16/Y17) in video; the same as --nrs-off (no temporal step: see STEPS)")
     ap.add_argument("--nrs-off", action="store_true", help="disable spatial NR CamNrs (Y16/Y17, or YZ16/YZ17 with --lim28-off) in video")
     ap.add_argument("--lim28-off", action="store_true", help="disable high-ISO LIM28 spatial limiter (YU16/YU17, or YZ16/YZ17 with --nrs-off/--nr-off)")
     a = ap.parse_args()
@@ -758,7 +758,7 @@ def main():
         raise SystemExit("--dry-run and --selftest: choose one. Nothing was sent.")
     if a.what in PLAY57 and (a.replug or a.movie_check):
         raise SystemExit("%s goes in one USB session, on STILL only: leave out --replug and --movie-check. Nothing was sent." % a.what)
-    if a.what == CLEAR57_FORM and (a.replug or a.movie_check or a.nr_off or a.nrv_off or a.nrs_off or a.lim28_off):
+    if a.what == CLEAR57_FORM and (a.replug or a.movie_check or a.nr_off or a.nrs_off or a.lim28_off):
         raise SystemExit("%s goes alone, in one USB session: leave out --replug, --movie-check and the noise reduction options. Nothing was sent." % a.what)
     movie = a.movie_check                            # FX2: off unless asked for
     offline_mode = a.dry_run or a.selftest
@@ -837,11 +837,11 @@ def main():
                              "menu drives the preview lines S16 sets up. Nothing was sent.")
     applying = a.what in ("apply", "screen", "nr-off", "play57") + TESTS
     closing = a.what in ("apply", "screen") + TESTS
-    any_nr = a.nr_off or a.nrv_off or a.nrs_off or a.lim28_off
+    any_nr = a.nr_off or a.nrs_off or a.lim28_off
     if a.what in NR_STATES:
-        steps = nr_steps(a.what == "nr-off", a.nr_off, a.nrv_off, a.nrs_off, a.lim28_off, standalone=True)
+        steps = nr_steps(a.what == "nr-off", a.nr_off, a.nrs_off, a.lim28_off, standalone=True)
     elif any_nr:
-        extra_nr = nr_steps(applying, a.nr_off, a.nrv_off, a.nrs_off, a.lim28_off, standalone=False)
+        extra_nr = nr_steps(applying, a.nr_off, a.nrs_off, a.lim28_off, standalone=False)
         steps = steps + extra_nr if applying else extra_nr + steps
     for k in steps:                                  # every library must be the pinned one before anything starts
         name, sha = fx2_run.PINS[k][:2]              # (a write step's PINS entry is its file and SHA-256; so is an app-code step's)

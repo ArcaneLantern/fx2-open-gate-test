@@ -209,9 +209,10 @@ WRITE_STEPS.update({
     "C20": ("libJit_fx2_C20.so", "49e4cd5b9ff42a32f34a3f2cb17975e2a989253b547aed61bbe87f549e289371", "put back the encoder-side design ogfile69r300m1_fx2_v4"),
     "CF19": ("libJit_fx2_CF19.so", "0b922028feb763803ec9e3325031369b8d2cac25c894b464f4e323507767d10d", "apply the classic encoder-side design ogfile69_fx2_v1 for 6.9K (205 + 4 sites: the A7 IV's ogfile69_v1 that recorded on an A7 IV, F908; the menu's bit rate, B pictures, MP4 headers 3840x2160)"),
     "CF20": ("libJit_fx2_CF20.so", "7b99d24ca74d571eda09abd4274a5898ef375e28f53efca157392866fb52e81f", "put back the encoder-side design ogfile69_fx2_v1"),
-    # Video Noise Reduction control levers (RAM words): temporal 3DNR bypass (YV), LIM28 high-ISO limiter bypass (YU),
+    # Video Noise Reduction control levers (RAM words): LIM28 high-ISO limiter bypass (YU)
     # and combined spatial NR + LIM28 on shared BSS word 0x1f43380 (YZ). Y16/Y17 stays spatial NR alone (nrsoff_fx2_v1).
-    "YV16": ("libJit_fx2_YV16.so", "da30c7751684eb89954dd8aca6d356ff383613f53e9fc9e36a924830995c2d75", "apply temporal 3DNR bypass nrvoff_fx2_v1 (CamNrv mode 1: byte 0x18f6385, 0 to 1)"),
+    # The temporal 3DNR bypass nrvoff_fx2_v1 cannot be applied from this kit: its byte 0x18f6385 lies in the block the camera saves at a normal switch-off
+    # (0x18f62d8 to 0x18f63d8, item 0x30072), so a battery pull would not undo it. Its put back YV17 stays, for a camera that had it from a test build.
     "YV17": ("libJit_fx2_YV17.so", "6dfc8c0d783040f716158637008880d02e188fb48362371566661634dadc6ba5", "put back temporal 3DNR bypass nrvoff_fx2_v1"),
     "YU16": ("libJit_fx2_YU16.so", "8a287c37c1fbf7bd8a55a276e08870fab6de98d8c0f25265cd03f71b27747cd9", "apply high-ISO LIM28 spatial clamping limiter bypass lim28off_fx2_v1 (byte 0x1f43383, 0 to 1)"),
     "YU17": ("libJit_fx2_YU17.so", "fa867cf7007406af767bb3e4ab9c6b23c2c6cf8dbf08c92dbcea9d1f6a7bfdfb", "put back high-ISO LIM28 limiter bypass lim28off_fx2_v1"),
