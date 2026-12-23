@@ -52,7 +52,7 @@
   Its image processor is the A7C II's newer build of the same software. On the A7 IV these steps record a true 3840 × 2560 file in XAVC HS 4K and XAVC S 4K, with MP4 headers that DaVinci Resolve opens at 3:2.
 - **The shape of the kit is the FX3 kit's** (`fx3-open-gate-test`, which records open gate on two FX3s): the same launchers, the read-only check before any write, the closing read-only session, Windows, macOS and Android.
 - **One step more than the FX3 kit:** the raw write buffer. The FX2's movie raw write buffer holds the stock 16:9 read-out only (7040 × 3958). A full-height read-out needs 4,688 rows, as on the A7 IV, so step 1 enlarges it.
-- **No playback step.** The FX2 opens movie playback the A7 IV's way (its 8K decoder channel), and the A7 IV plays its own 3840 × 2560 clips. So in-camera playback should work, but it has not been tried (see "While it is applied").
+- **No playback step for 3840 × 2560.** The FX2 opens movie playback the A7 IV's way (its 8K decoder channel), and its own 3840 × 2560 clips play in the camera without any patch (issue #5). 5760 × 3840 clips do not: see "In-camera playback of 5.7K clips".
 
 **What it does.** A true 3840 × 2560 (3:2) recording in XAVC HS 4K and XAVC S 4K at 23.98p (NTSC), or in XAVC S 4K at 25p (PAL), set in the camera's memory only. A battery pull removes it. New, not yet run on an FX2: a 5760 × 3840 (5.7K) state and XAVC S-I 4K (see "5.7K and XAVC S-I").
 
@@ -82,6 +82,8 @@
 | `open_gate_5760x3840_test.cmd` | **5.7K test** (issue #7): a 5760 × 3840 file, 300 Mbps on the 100M and higher settings. NTSC: XAVC HS 4K or XAVC S 4K 23.98p; a PAL-set camera takes the PAL step. Not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_5760x3840_pal.cmd` | The 5.7K test for a camera set to PAL: XAVC S 4K 25p. Not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_putback_5760x3840.cmd` | Puts the 5.7K state back without a battery pull | Yes: memory only |
+| `playback_5760x3840.cmd` | **In-camera playback of 10-bit 5.7K clips.** Switch on STILL only: do not enter MOVIE or record while it is applied, and finish with a 10-second battery pull. Read "In-camera playback of 5.7K clips" first: it says what has run on a camera, and which clips must stay off the card | **Yes: memory only** |
+| `playback_putback_5760x3840.cmd` | Puts the playback state back without a battery pull, if no clip was played. Not run on a camera (built and emulated only) | Yes: memory only |
 | `open_gate_3840x2560_si_test.cmd` | The 3840 × 2560 open gate **plus XAVC S-I 4K** (one more encoder step). The S-I step is not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_5760x3840_si_test.cmd` | The 5.7K test **plus XAVC S-I 4K**. Not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_putback_3840x2560_si.cmd`, `open_gate_putback_5760x3840_si.cmd` | Put the S-I states back without a battery pull | Yes: memory only |
@@ -112,7 +114,7 @@ The macOS kit is the A7 IV kit's macOS port, carried over unchanged apart from t
 
 1. Python 3.9 or later: the one macOS offers with the Xcode Command Line Tools (run `xcode-select --install` in Terminal) works, or install it from python.org.
 2. Double-click `macos/setup.command`. It sets up Python and the USB library the scripts use. No Homebrew and no driver are needed.
-3. Each Windows launcher has a macOS twin with the same name: `macos/check_readonly.command`, `dump_info.command`, `backup_dump.command`, `open_gate_apply.command`, `open_gate_apply_no_screen.command`, `open_gate_apply_no_meta.command`, `open_gate_putback.command`, `screen_putback.command`, `test1_fullheight_band.command`, `test2_squeeze_only.command`, `test3_output_size.command`, `test4_output_size_encoder.command`, `open_gate_squeezed.command`, `test5_real_rows.command`, `test6_real_rows_output_size.command`, `open_gate_3840x2560_test.command`, `open_gate_3840x2560_pal.command`, `open_gate_squeezed_pal.command`, `open_gate_putback_3840x2560.command`, `open_gate_5760x3840_test.command`, `open_gate_5760x3840_pal.command`, `open_gate_putback_5760x3840.command`, `open_gate_3840x2560_si_test.command`, `open_gate_5760x3840_si_test.command`, `open_gate_putback_3840x2560_si.command`, `open_gate_putback_5760x3840_si.command`, `test7_frontend_hold.command`, `open_gate_3840x2560_dsq_menu.command`, `open_gate_putback_3840x2560_dsq_menu.command`. Everything below that says `.cmd` works the same with the `.command` file. (The first FX2 tester ran the macOS launchers: they work.)
+3. Each Windows launcher has a macOS twin with the same name: `macos/check_readonly.command`, `dump_info.command`, `backup_dump.command`, `open_gate_apply.command`, `open_gate_apply_no_screen.command`, `open_gate_apply_no_meta.command`, `open_gate_putback.command`, `screen_putback.command`, `test1_fullheight_band.command`, `test2_squeeze_only.command`, `test3_output_size.command`, `test4_output_size_encoder.command`, `open_gate_squeezed.command`, `test5_real_rows.command`, `test6_real_rows_output_size.command`, `open_gate_3840x2560_test.command`, `open_gate_3840x2560_pal.command`, `open_gate_squeezed_pal.command`, `open_gate_putback_3840x2560.command`, `open_gate_5760x3840_test.command`, `open_gate_5760x3840_pal.command`, `open_gate_putback_5760x3840.command`, `playback_5760x3840.command`, `playback_putback_5760x3840.command`, `open_gate_3840x2560_si_test.command`, `open_gate_5760x3840_si_test.command`, `open_gate_putback_3840x2560_si.command`, `open_gate_putback_5760x3840_si.command`, `test7_frontend_hold.command`, `open_gate_3840x2560_dsq_menu.command`, `open_gate_putback_3840x2560_dsq_menu.command`. Everything below that says `.cmd` works the same with the `.command` file. (The first FX2 tester ran the macOS launchers: they work.)
 
 **Quit Lightroom, Photos and Image Capture before you run the kit.** They take hold of the camera's card; Lightroom froze a tester's FX2 on "Accessing".
 
@@ -246,11 +248,79 @@ What was checked for the FX2 in particular, in emulation against the FX2's own c
 - **NTSC:** XAVC HS 4K or XAVC S 4K at 23.98p. **PAL:** XAVC S 4K at 25p.
 - **SteadyShot Off**, APS-C/Super 35 off, S&Q off, Proxy off.
 - **A V90 SD card or CFexpress Type A**: the 100M and higher settings record at 300 Mbps. The lower settings keep their bit rate.
-- Record a short clip and check it on a computer: MediaInfo should show 5760 × 3840. 5.7K clips do not play back in the camera (on the A7 IV they never did). Don't retry playback.
+- Record a short clip and check it on a computer: MediaInfo should show 5760 × 3840. In this state 5.7K clips do not play back in the camera (on the A7 IV they never did). Don't retry playback. To play them, see "In-camera playback of 5.7K clips".
 
 **XAVC S-I 4K** (issue #7 found that S-I stops REC at once with the 3840 × 2560 patch, because the encoder step covers only XAVC HS and XAVC S). `open_gate_3840x2560_si_test` and `open_gate_5760x3840_si_test` add one encoder step for XAVC S-I 4K (AVC intra 4:2:2 10-bit): **I19** at 3840 × 2560, **G19** at 5760 × 3840. On the A7 IV the 5.7K S-I state records at 24p; the 3840 × 2560 one was never run there. With the S-I step applied, XAVC HS and XAVC S still record as before.
 
 **Please send** the zipped `windows/camera_private` folder, MediaInfo's size, frame rate and bit rate for a clip, and what the rear screen showed.
+
+## In-camera playback of 5.7K clips
+
+`playback_5760x3840` makes the FX2 play its own 10-bit 5760 × 3840 clips on the rear screen. It is a state for playback only, not for recording.
+
+**What has run on a camera: steps K19 + PL19, on one FX2 (firmware 1.01, NTSC), on 2026-12-16.**
+- One 5760 × 3840 clip (XAVC HS 4K, 23.98p, 50M, 4:2:2 10-bit, 300 pictures) played smoothly, with sound, and filled the 3:2 rear screen.
+- At its very end the camera showed "Movie file error. Cannot play back."
+- A normal 3840 × 2160 clip, played before it in the same state, ended cleanly.
+
+**Step PL29 is for that error.** It was added after that run.
+
+**It removed the error (K19 + PL19 + PL29, same camera and same two clips, 2026-12-17).** The 5760 × 3840 clip played to its end and no message came up. The camera's own log shows 300 of 300 pictures displayed and a normal end of the clip. One picture was late and the player went on. The normal clip ended cleanly too. This is one run with one 5.7K clip.
+
+**Not tested:** 25p / PAL, 29.97p, H.264 (XAVC S), long clips, HDMI and the viewfinder, other cameras. The put back has run in emulation only. Playback may still freeze a camera until you take the battery out.
+
+**What plays already, without this:** the camera's normal clips, and the 3840 × 2560 clips of this kit (issue #5). **What does not:** 5760 × 3840 clips. FX2 owners saw a frozen picture, heavy glitches, or a camera stuck in playback until a battery pull.
+
+**What it changes.** For a clip that is 5760 wide the camera's player finds no matching video type, so it starts the decoder with a picture size of 0 × 0. With these steps such a clip gets the type of an 8K clip:
+
+| Step | Put back | What |
+|---|---|---|
+| K19 (`ogfile57r300m1_fx2_v4`) | K20 | the 5.7K encoder step. Without it the player refuses a 5760-wide clip as soon as it opens it |
+| **PL19** (`play57_fx2_v1`) | **PL20** | one instruction in the player: a 5760-wide clip gets the 8K video type |
+| **PL29** (`play57end_fx2_v1`) | **PL30** | three instructions in the camera's video code: a clip with the 8K type may miss **one** picture's turn before the player raises an error |
+
+**Why the error came, and what PL29 does.** The player needs a new picture every 41.7 ms. The camera's own log of that run shows all 300 pictures decoded and 298 displayed. The next one was ready 1.6 ms too late, and for normal playback the player allows no miss at all. With PL29 the picture before it stays on the screen for one picture longer. PL29 does not make the decoder faster: if two turns in a row are missed, the error is back. Other clips keep Sony's rule.
+
+**This is not a recording state.** K19 is in memory without its sensor, buffer and size steps. **Keep the switch on STILL. Do not enter MOVIE and do not record. Finish with a 10-second battery pull before any recording**, also when it worked.
+
+**The read-only check runs first**, in the same USB connection. Both launchers stop, and write nothing, if any other open gate step is in memory (sensor, buffer, size or screen), or a main encoder step other than K19. So this cannot be added to the full 5.7K state. The check cannot see the extra XAVC S-I and HEVC 25p steps, and the power switch does not clear them: always start from a 10-second battery pull.
+
+**Which clips**
+
+| Clip | |
+|---|---|
+| 10-bit 5760 × 3840 at 23.98p or 25p, made by this kit with its normal MP4 headers (a 4:2:2 10-bit Record Setting) | what this is for. Only XAVC HS 23.98p has been played (29.97p gets the type too, but this kit does not record it) |
+| **8-bit 5.7K clips** (4:2:0 8-bit settings) | **not covered: keep them off the card.** The picture does not fit its buffer, and the camera can lose its large picture buffers until the battery is out |
+| **5.7K clips made with `--no-meta`** | **not covered: keep them off the card.** Their header says 3840 × 2160, and the same can happen |
+| **5760 × 4224 clips** | **not covered: keep them off the card.** Only the width is compared, so they would get the 8K type too. Not tried |
+| 24.00p, 50p and 60p at 5.7K | not covered |
+
+**Never use "Recover Image DB" on a card with 5.7K clips**, and decline if the camera offers it. Without K19 the camera's repair can remove such clips from its database, and they then disappear from playback.
+
+**How to run it**
+
+1. Use a **spare card**. In the camera, record one normal 4K clip on the stock camera, then one short 10-bit 5.7K clip with the normal 5.7K state. Do not copy clips onto the card from a computer.
+2. Back up the whole card to a computer. Put the same card back unchanged.
+3. Check the 5.7K clip on the computer: 5760 × 3840 and 10-bit.
+4. Switch to STILL, take the battery out for 10 seconds, and switch on. If the camera offers to recover the database, decline and stop.
+5. Connect USB and run `playback_5760x3840`. Leave the switch on STILL. It runs the check, K19, PL19 and PL29 in one USB connection and must end with "All 3 steps passed".
+6. Unplug USB and HDMI. Use the rear screen only.
+7. Play the normal 4K clip to its end. If it misbehaves, stop.
+8. Play the 5.7K clip **once**, to its end, and film the screen. Do not pause, scrub, zoom or grab a photo.
+9. Take the battery out for 10 seconds, whatever happened.
+
+**If it goes wrong, do not try a second clip.**
+- **Frozen:** wait until the card light is off, then take the battery out for 10 seconds. The power switch is not enough.
+- **It still answers:** leave playback, run `dump_info` on STILL, then take the battery out.
+- **It restarted by itself:** do not take the battery out yet. Switch to STILL, run `dump_info`, then take the battery out.
+
+**Putting it back without a battery pull:** `playback_putback_5760x3840`, only if no clip was played. It runs PL30, PL20 and K20, in that order. Do not use `open_gate_putback_5760x3840` here: its K20 does not know the other words, says DONE and leaves them in memory. (If that happened: battery out for 10 seconds.)
+
+**What was checked offline.** The steps were run in emulation on the FX2's own files: they apply, refuse every other state tried, and come off byte for byte. The player's own functions then accept a 5760 × 3840 clip and give it the 8K type. Details: `PORT_NOTES.md`.
+
+**Credits.** **Athiril** found the cause of the playback limit for 3:2 clips on the FX3, and **Seibeltron** made the working FX3 fix. The words changed on the FX2 are new. PL29 is written into the camera's code with the FX3 kit's method (`readcheck.c`, levels 29 / 30).
+
+**Please send** the film of the screen, the clip's format (codec, frame rate, bit depth) and the zipped `windows/camera_private` folder.
 
 ## The De-Squeeze Display menu (kit 1.0, 2026-11-29; works on a PAL FX2, issue #21)
 

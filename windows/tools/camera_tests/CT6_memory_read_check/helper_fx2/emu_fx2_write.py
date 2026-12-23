@@ -648,7 +648,7 @@ def main():
                                  + b"%x-%x ---p %08x fc:8f 55354                          /usr/lib/libmpr.so\n" % (LM_AT + lspan, LM_AT + lspan + 0x10000, lspan)
                                  + b"7f8b936000-7f8b991000 r-xp 00000000 fc:8f 55344                          /usr/lib/libsencore.so\n")
     sts = {}
-    for dn in ("ogfile2560_hs_s_fx2_v2", "ogfile2560_hs_s_fx2_v1", "ogfile57r300m1_fx2_v4", "ogfile57r300m1_fx2_v3", "ogfilesi2560_fx2_v1", "ogfilesi57_fx2_v1",
+    for dn in ("ogfile2560_hs_s_fx2_v2", "ogfile2560_hs_s_fx2_v1", "ogfile57r300m1_fx2_v4", "ogfile57r300m1_fx2_v3", "ogfilesi2560_fx2_v1", "ogfilesi57_fx2_v1", "play57_fx2_v1",
                "ogfilesih2560p1_fx2_v1", "ogfilesih57p1_fx2_v1"):
         fl = design(dn)
         sts[dn] = {"av-cam.bin": [], "libmpr.so": []}
@@ -662,7 +662,7 @@ def main():
         return bytes(b)
 
     def mp(step, av_mem, lm_mem, libpath=None, **wrong):
-        r = E.Run(libpath.read_bytes() if libpath else lib(step), int(step[1:]), mfiles, dirs, {E.AVCAM_PHYS: av_mem}, own={LM_AT: lm_mem})
+        r = E.Run(libpath.read_bytes() if libpath else lib(step), int(step[-2:]), mfiles, dirs, {E.AVCAM_PHYS: av_mem}, own={LM_AT: lm_mem})
         r.kview_fail = False
         r.stale = {E.AVCAM_PHYS + o for o in wrong.get("stale", ())}
         r.pwrite_lost = {LM_AT + o for o in wrong.get("pwrite_lost", ())}
@@ -731,6 +731,42 @@ def main():
         ok(not r.bad and a == base_av and m == base_lm and "DONE" in t, f"{back}: the S-I sites stock again, the HS/S step still applied, byte for byte")
         r, t, a, m = mp(back[0] + "19", bytes(want_av), bytes(want_lm))
         ok(not r.bad and not r.pwrites and not r.map_writes, f"{si} again: no write")
+    # ---- PL19 / PL20 (play57_fx2_v1): in-camera playback of 5.7K clips, one word on top of K19, whose bytes are its guards
+    PL = "play57_fx2_v1"
+    lm5 = applied(lm4, PL, "libmpr.so")
+    quiet = lambda r, t, a, m, a0, m0: not r.bad and a == a0 and m == m0 and not r.pwrites and not r.map_writes
+    r, t, a, m = mp("PL19", av4, lm4)
+    ok(not r.bad and a == av4 and m == lm5 and "DONE" in t and len(r.pwrites) == 1 and not r.map_writes, "PL19 (play57_fx2_v1) on a camera holding K19's state: one word written, every other byte unchanged")
+    r, t, a, m = mp("PL19", av4, lm5)
+    ok(quiet(r, t, a, m, av4, lm5) and "NOTHING TO DO" in t, "PL19 again: nothing to do, no write")
+    r, t, a, m = mp("PL20", av4, lm5)
+    ok(not r.bad and a == av4 and m == lm4 and "DONE" in t and len(r.pwrites) == 1, "PL20: K19's state again, byte for byte")
+    r, t, a, m = mp("PL20", av4, lm4)
+    ok(quiet(r, t, a, m, av4, lm4) and "NOTHING TO DO" in t, "PL20 again: nothing to do, no write")
+    r, t, a, m = mp("K20", av4, lm4)
+    ok(not r.bad and a == av and m == lm0 and "DONE" in t, "K20 after PL20: both stock again, byte for byte")
+    for label, a0, m0 in (("a stock camera", av, lm0), ("M19's state (--no-meta)", av3, lm3), ("L19's 4K state", av2, lm2), ("N19's 4K state", av1, lm1)):
+        for step, m0 in (("PL19", m0), ("PL20", applied(m0, PL, "libmpr.so"))):
+            r, t, a, m = mp(step, a0, m0)
+            ok(quiet(r, t, a, m, a0, m0) and "nothing is written" in t, f"{step} on {label}: refused, nothing is written")
+    dpl = design(PL)
+    spots = [("av-cam.bin", g) for g in dpl["avcam_guards"]] + [("libmpr.so", g) for g in dpl["libmpr_code_guards"][0]["guards"]] + [("libmpr.so", {"file_off": "0x0", "bytes": "00" * 16}),
+                                                                                                                             ("libmpr.so", {"file_off": "0x10ca00", "bytes": "00" * 4})]
+    for step, m0 in (("PL19", lm4), ("PL20", lm5)):
+        missed, tried = [], 0
+        for which, g in spots:
+            for k in range(len(g["bytes"]) // 2):
+                wa, wm = bytearray(av4), bytearray(m0)
+                (wa if which == "av-cam.bin" else wm)[int(g["file_off"], 16) + k] ^= 1
+                r, t, a, m = mp(step, bytes(wa), bytes(wm))
+                tried += 1
+                if not quiet(r, t, a, m, bytes(wa), bytes(wm)) or "nothing is written" not in t:
+                    missed.append((which, g["file_off"], k))
+        ok(not missed, f"{step} with any one byte of its {len(spots) - 1} guards or of its word wrong ({tried} runs): refused, nothing is written {missed or ''}")
+        r, t, a, m = mp(step, av4, m0, pwrite_lost=[0x10CA00])
+        ok(not r.bad and a == av4 and m == m0 and "NOT DONE" in t, f"{step} with its write lost: reported, everything as before")
+    r, t, a, m = mp("K20", av4, lm5)
+    ok(not r.bad and a == av and m == applied(lm0, PL, "libmpr.so"), "K20 with PL19 still applied: K20 puts back its own sites and leaves the playback word (putback-play57 runs PL20 first)")
     # ---- 2026-12-01 (fork F2): the HEVC S-I steps O19/O20 (3840x2560, on top of L19) and R19/R20 (5760x3840, on top of K19), each in the place of the AVC S-I step of its size
     for si, base_name, base_av, base_lm, other, label in (("O19", V2, av2, lm2, ("I19", SI4), "O19 (ogfilesih2560p1_fx2_v1) on top of L19"),
                                                            ("R19", V4, av4, lm4, ("G19", SI57), "R19 (ogfilesih57p1_fx2_v1) on top of K19")):
