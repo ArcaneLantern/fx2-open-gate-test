@@ -1,5 +1,5 @@
 @echo off
-set "VERSION=1.1"
+set "VERSION=1.4"
 title FX2 backup copy - kit %VERSION%
 rem FX2 (firmware 1.01): read-only copy of the camera's settings backup /setting/Backup.bin, which the FX2 emulator needs.
 rem READ-ONLY: nothing in the camera's memory or settings is changed. Extra options are passed on, e.g.  --dry-run  --selftest

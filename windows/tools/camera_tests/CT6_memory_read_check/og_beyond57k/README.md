@@ -58,7 +58,7 @@ These are the two records at 0xdf9958 (left half) and 0xdfa510 (right half), 300
 
 ### 2. Output: size word and output units (steps `?16` / `?17`)
 
-The steps start from `og57cp_fx2_v3`, with the output-size word 0x18f60f8 set to W × H.
+The steps start from `og57cp_fx2_v4` (until kit 1.4: `og57cp_fx2_v3`), with the output-size word 0x18f60f8 set to W × H.
 
 The output frames come from **three memory-manager units, key 0x5f2**. They are in the coprocessor RAM table, at 0x2482230, 0x2482244 and 0x2482258. Each record is 20 bytes: key, size, 0x10f, 0, flag. Stock size: 30,824,400 bytes. `og57cp` already points row 241 at their list (0x24bbd00). 5760 × 4224 still fits in the stock size.
 

@@ -1,3 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 yanispap (contributor; see NOTICE)
+# The saved 5.7K setting (kit 1.4): its cause was found by jeromykovatana (https://github.com/jeromykovatana; fx30-open-gate-test issue 31; see NOTICE).
+# Their zve10ii-open-gate-test pull request 15 has the same one-instruction form, for that camera.
+# Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit the authors above, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """Run the built FX2 1.01 write libraries (build_fx2_write.sh) in Unicorn against a model camera. Offline; no camera. (FX2 port, 2026-11-25)
 
   C:\\Python313\\python.exe -B emu_fx2_write.py
@@ -497,7 +505,7 @@ def main():
     t_, srows, _ = emu_size_table.table("fx2_101")
 
     # 5.7K (2026-11-27): the model also holds the memory manager's id rows and key lists as the FX2's own DMM set-up leaves them
-    # (build/emu_dmm_server.py --build fx2_101) and the unit-count setting's 16 bytes as every FX2 dump reads them (zero)
+    # (build/emu_dmm_server.py --build fx2_101) and the unit-count setting's 16 bytes as the camera's own state has them (zero)
     import emu_dmm_server as EDS
     EDS.use_build("fx2_101")
     cfg57 = parse_dmmcfg.Config(parse_dmmcfg.find_file("fx2_101"), "fx2_101")
@@ -513,7 +521,7 @@ def main():
             m.write(a_, b_)
         return m
     steps = [("outsz2560_fx2_v1", "L16", "L17"), ("fehold_fx2_v1", "F16", "F17")]     # F16/F17 (fourth kit): one code word, in the loaded image
-    steps.append(("og57cp_fx2_v3", "K16", "K17"))                                     # 5.7K: four units, the 0x43f buffer row, 5760x3840
+    steps.append(("og57cp_fx2_v4", "K16", "K17"))                                     # 5.7K: four units, the 0x43f buffer row, 5760x3840
     if (HERE / "libJit_fx2_Y16.so").is_file():
         steps.append(("nrsoff_fx2_v1", "Y16", "Y17"))                                 # a contributor's: the CamNrOnOff byte (RAM beyond the image; Z16/Z17 until 2026-11-29)
     if (HERE / "libJit_fx2_S16.so").is_file():
@@ -557,8 +565,22 @@ def main():
         mem = words_mem()
         r, t = go(La, mem, w_allowed, lose=1)
         ok(not r.bad and "NOT DONE" in t and wstate(mem) == "stock", f"{s_apply} with the first line write lost: everything put back")
+    # ---- 2026-12-23: the unit-count byte that the camera saves: the 5.7K-family steps leave it alone, the clear step UC16 puts 0 back for a 3
+    import emu_saved57
+
+    def saved57_mem():
+        m = words_mem()                                     # and the memory-manager rows that the sizes beyond 5.7K name: their old bytes and guards
+        for n in ("og4224cp_fx2_v2", "og6144cp_fx2_v2", "og6144tcp_fx2_v2", "og6528mcp_fx2_v2", "og6528gcp_fx2_v2"):
+            for a_, b_ in [(x["ram_address"], x["old"]) for x in design(n)["sites"]] + [(x["ram_address"], x["bytes"]) for x in design(n)["guards"]]:
+                if int(a_, 16) >= 0x108000 + len(image):
+                    m.write(int(a_, 16), bytes.fromhex(b_))
+        return m
+    emu_saved57.cases(ok, go, saved57_mem, image, 0x18F62E8, ("UC16 (units0_fx2_v1)", design("units0_fx2_v1"), lib("UC16")),
+                      [("%s16 / %s17 (%s)" % (k, k, n), design(n), lib(k + "16"), lib(k + "17"))
+                       for k, n in (("K", "og57cp_fx2_v4"), ("C", "ogan69cp_fx2_v2"), ("V", "og4224cp_fx2_v2"), ("X", "og6144cp_fx2_v2"),
+                                    ("Z", "og6144tcp_fx2_v2"), ("T", "og6528mcp_fx2_v2"), ("D", "og6528gcp_fx2_v2"))])
     # K16 and L16 change the same size word: each refuses the other's state; after K16 the FX2's allocator opens 0x43f with 30,824,400 bytes
-    w57 = {int(s["ram_address"], 16) + k: (o, n) for s in design("og57cp_fx2_v3")["sites"]
+    w57 = {int(s["ram_address"], 16) + k: (o, n) for s in design("og57cp_fx2_v4")["sites"]
            for k, (o, n) in enumerate(zip(bytes.fromhex(s["old"]), bytes.fromhex(s["new"])))}
     w4k = {int(s["ram_address"], 16) + k: (o, n) for s in design("outsz2560_fx2_v1")["sites"]
            for k, (o, n) in enumerate(zip(bytes.fromhex(s["old"]), bytes.fromhex(s["new"])))}

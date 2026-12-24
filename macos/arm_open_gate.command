@@ -1,4 +1,15 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 leogenot, isaiahoadeoye-star, yanispap (contributors; see NOTICE)
+# Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit the authors above, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
+VERSION="1.4"
+export KIT_LAUNCHER="FX2 arm open gate" KIT_VERSION="$VERSION"
+printf '\033]0;%s\007' "FX2 arm open gate - kit $VERSION"
+echo "==== FX2 arm open gate, kit $VERSION ===="
+echo "FX2 open gate test kit $VERSION (build 9bfdcfe4d638ff0aebefe4f1bc7fb27f) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern"
+echo "GPL-3.0-only with additional terms (see NOTICE). No warranty: patching a camera is at your own risk."
 # FX2 open gate: ARM, then plug in (LOCAL, 2026-11-26). Asks your Mac password once, then waits up to 15 minutes for the FX2
 # and applies the 3840x2560 open gate by itself the moment it connects (read-only check + L13 H5 L16 L19 S16 in one connection).
 # It runs in this Terminal window, as the launchers do: macOS refuses to let a background (launchd) job take the camera from its

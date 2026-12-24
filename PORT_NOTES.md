@@ -197,18 +197,21 @@ The A7 IV's real 5.7K state (its `open_gate_apply_57` default: F906, 300 Mbps F9
 designs' 11 cells and stored record (identical to L5's / Q5's), with the two picture records that make the first scaler give 5760 × 3840. NTSC
 and PAL share the records.
 
-**Output side, K16** (`og57cp_fx2_v3`; the A7 IV's `og57cp_v3` through the A7C II's `og57cp_c2_v3`), five words:
+**Output side, K16** (`og57cp_fx2_v4`; the A7 IV's `og57cp_v4`), five words:
 
 | RAM | Stock → new | What |
 |---|---|---|
-| 0x18f62e8 | 0 → 3 | the unit-count setting: four scaler units (the FX2's split rule 0x509e52.., the A7C II's code, table {1, 2, 4}) |
+| 0x509e44 | `0221002c` → `0421002c` | one instruction of the FX2's split rule (0x509df8): four scaler units for the full-frame 4K movie modes, as stock for every other mode |
 | 0x24b9c2c | 0x24bbc28 → 0x24bbd00 | id table row of id 0x446 (unopenable): key list → id 0x498's (key 0x5f2, 30,824,400-byte units) |
 | 0x24b9c28 | 0x446 → 0x43f | the same row: id 0x43f, the id the FX2 asks for an output plane above 13,271,040 bytes (it has no row of its own) |
 | 0x18f60fc | 0x2d9 → 0x43f | size table, the 4K entry's buffer id |
 | 0x18f60f8 | 3840 × 2160 → 5760 × 3840 | size table, the 4K entry's output size (written last) |
 
-Guards: the setting's 12 neighbouring bytes (zero in all 24 FX2 dumps we hold, NTSC and PAL), the id row before, id 0x498's row and key list,
-the size entry before. In the FX2's own memory manager (emulated) id 0x43f then opens one 30,824,400-byte unit (5760 × 3840 × 1.25 = 27,648,000),
+Until kit 1.4 (`og57cp_fx2_v3`) the first word was the unit-count setting itself, 0x18f62e8, 0 → 3. That byte lies in a block the camera saves (item 0x30072: stored at a
+switch-off, loaded at every start), so it outlived a battery pull, and with 3 the rule ends in its FATAL for modes that run on fewer units (found by jeromykovatana,
+fx30-open-gate-test issue 31). `units0_fx2_v1` (U16C, the last step of the put backs and `clear_5.7k_setting`) puts it back to 0 if it reads 3.
+
+Guards: 48 bytes of the rule's code around the instruction, the id row before, id 0x498's row and key list, the size entry before. In the FX2's own memory manager (emulated) id 0x43f then opens one 30,824,400-byte unit (5760 × 3840 × 1.25 = 27,648,000),
 and the other 4K movie ids still open.
 
 **The FX2's first-scaler override** (`emu_rcinput_fx2.py`): with K5 + K16 the view's first scaler is 5760 × 3840, equal to the records', output

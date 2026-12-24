@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """Check the contributed FX2 design nrsoff_fx2_v1 (spatial noise reduction off; kit steps Y16 / Y17, named Z16 / Z17 until 2026-11-29, when the
 public repo's pull request 18 gave Z16 / Z17 to og6144tcp_fx2_v1) against the 1.01 firmware, and write its
 design record. 2026-11-28. The design came as a hand-written header from a contributor (helper/expected_words_nrsoff_fx2_v1.h, branch

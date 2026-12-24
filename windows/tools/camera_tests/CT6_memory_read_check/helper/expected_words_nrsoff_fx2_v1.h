@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+ * Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+ * For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+ * never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
+ */
 /* LOCAL (2026-11-27, not from the kit author): the FX2 1.01 counterpart of the A7 IV kit's nrsoff_v1 (spatial noise reduction off). */
 /* The camera's own developer switch CamNrOnOff: CAMNRS::job_YC_CalcParam (FX2 0x3b9c14) reads it at 0x3b9e48 as ldrb [arg2, #0x191]; */
 /* 1 = take the zeroing path (0x3b9e3c, the stage's enables 0), 0 or 2 = normal, else the "CamNrOnOff = 0x%x" error print. Its only */

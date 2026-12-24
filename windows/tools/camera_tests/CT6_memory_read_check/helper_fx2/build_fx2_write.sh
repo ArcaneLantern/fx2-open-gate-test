@@ -1,4 +1,10 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 yanispap (contributor; see NOTICE)
+# Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit the authors above, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 # Build the FX2 1.01 write libraries from the A7 IV helper's source (helper/readcheck.c), with this build's tables and constants
 # (FX2 port, 2026-11-25). Run gen_fx2_write.py first.
 # usage: build_fx2_write.sh        (writes libJit_fx2_<step>.so into this folder and prints SHA-256, size, step)
@@ -57,8 +63,8 @@ for L in 5 6; do
     readcheck.c "$SEN" -o "$H/libJit_fx2_J$L.so"
 done
 for L in 16 17; do
-  # K16/K17 (5.7K): og57cp_fx2_v3, the A7 IV's og57cp_v3 (four scaler units, the 0x43f output buffer, the output size 5760x3840), in L16's place
-  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_og57cp_fx2_v3.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_K$L.so"
+  # K16/K17 (5.7K): og57cp_fx2_v4, the A7 IV's og57cp_v4 (four scaler units, the 0x43f output buffer, the output size 5760x3840), in L16's place
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_og57cp_fx2_v4.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_K$L.so"
   "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_outsz2560_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_L$L.so"
   "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_lcd32dsq_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_S$L.so"
   # F16/F17 (fourth kit, the fallback): fehold_fx2_v1, one code word of the resize set-up
@@ -71,6 +77,10 @@ for L in 16 17; do
   # address (CamNrOnOff, byte 0x1f43381). Hand-written header; the pinned libraries rebuild byte for byte from the repo's commit ccfae57.
   # Named Z16/Z17 until 2026-11-29; the public repo's pull request 18 gave Z16/Z17 to og6144tcp_fx2_v1 (the recipes below).
   "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_nrsoff_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_Y$L.so"
+  # Video NR control levers (temporal 3DNR bypass YV16/YV17, LIM28 bypass YU16/YU17, spatial+LIM28 combined YZ16/YZ17)
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_nrvoff_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_YV$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_lim28off_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_YU$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_nrslim28off_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_YZ$L.so"
 done
 for L in 19 20; do
   "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfile2560_hs_s_fx2_v2.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_L$L.so"
@@ -108,17 +118,18 @@ for N in R19 R20 O19 O20; do echo "$(sha256sum "$H/libJit_fx2_$N.so" | cut -d' '
 # size: V 5760x4224, X 6144x3968, Z 6144x4096, T 6528x4224, D 6528x4288; 5/6 sensor side (mode 0x880), 16/17 output words, 19/20 encoder side.
 # The headers are the contributor's (og_beyond57k/make_og_headers.py). The pinned libraries were built from the readcheck.c of the repo's commit
 # ccfae57 and rebuild byte for byte from it with this compiler and these flags (checked 2026-11-29); today's readcheck.c gives other bytes.
+# (2026-12-23: 16/17 are og*cp_fx2_v2, which leave the saved unit-count setting alone; those ten are built from today's readcheck.c.)
 for spec in "V og4224n880 og4224cp ogfile4224" "X og6144n880 og6144cp ogfile6144" "Z og6144tn880 og6144tcp ogfile6144t" "T og6528mn880 og6528mcp ogfile6528m" "D og6528gn880 og6528gcp ogfile6528g"; do
   set -- $spec
   for L in 5 6; do
     "${CC[@]}" -DLEVEL=$L "-DSITES_H=\"expected_sites_$2_fx2_v1.h\"" "-DDESIGN_LABEL=\"$2_fx2_v1\"" -DIMAGER=0x1750860UL -DCTRL_DRVPARAM=0x6acU -DREC=0x170U \
       readcheck.c "$SEN" -o "$H/libJit_fx2_$1$L.so"
   done
-  for L in 16 17; do "${CC[@]}" -DLEVEL=$L "-DWORDS_H=\"expected_words_$3_fx2_v1.h\"" readcheck.c "$SEN" -o "$H/libJit_fx2_$1$L.so"; done
+  for L in 16 17; do "${CC[@]}" -DLEVEL=$L "-DWORDS_H=\"expected_words_$3_fx2_v2.h\"" readcheck.c "$SEN" -o "$H/libJit_fx2_$1$L.so"; done
   for L in 19 20; do "${CC[@]}" -DLEVEL=$L "-DMP_H=\"expected_mp_$4_fx2_v1.h\"" -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_$1$L.so"; done
 done
 # 2026-12-01: the 6.9K state (6912x2880, 2.4:1, the A7 IV's anamorphic-native F908) on the FX2 (modding/OG69K_PORT.md). Letter C: C5/C6 = ogan7008_fx2_v1
-# (sensor side, mode 0x8c0, NTSC), CP5/CP6 = ogan7008_880_fx2_v1 (mode 0x880, PAL), C16/C17 = ogan69cp_fx2_v1 (output size 6912x2880), C19/C20 =
+# (sensor side, mode 0x8c0, NTSC), CP5/CP6 = ogan7008_880_fx2_v1 (mode 0x880, PAL), C16/C17 = ogan69cp_fx2_v2 (output size 6912x2880), C19/C20 =
 # ogfile69r300m1_fx2_v4 (encoder side: 300 Mbps on the 100M settings, M = 1, HEVC edit list 0, MP4 headers 6912x2880), CF19/CF20 = ogfile69_fx2_v1
 # (the classic step: the A7 IV's ogfile69_v1 on the FX2's tables, no 300 Mbps, M = 3, headers 3840x2160). The key's number is the library's level.
 for L in 5 6; do
@@ -127,11 +138,15 @@ for L in 5 6; do
   "${CC[@]}" -DLEVEL=$L '-DSITES_H="expected_sites_ogan7008_880_fx2_v1.h"' '-DDESIGN_LABEL="ogan7008_880_fx2_v1"' -DIMAGER=0x1750860UL -DCTRL_DRVPARAM=0x6acU -DREC=0x170U \
     readcheck.c "$SEN" -o "$H/libJit_fx2_CP$L.so"
 done
-for L in 16 17; do "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_ogan69cp_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_C$L.so"; done
+for L in 16 17; do "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_ogan69cp_fx2_v2.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_C$L.so"; done
 for L in 19 20; do
   "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfile69r300m1_fx2_v4.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_C$L.so"
   "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfile69_fx2_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx2_CF$L.so"
 done
+# UC16 (2026-12-23): units0_fx2_v1, the saved unit-count setting 0x18f62e8 from the 3 that K16, C16 and the sizes beyond 5.7K wrote until kit 1.4 back to
+# the camera's own 0. Level 16 only: a level 17 of it would write the 3.
+"${CC[@]}" -DLEVEL=16 '-DWORDS_H="expected_words_units0_fx2_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx2_UC16.so"
+echo "$(sha256sum "$H/libJit_fx2_UC16.so" | cut -d' ' -f1) $(stat -c %s "$H/libJit_fx2_UC16.so") UC16 (the saved unit-count setting)"
 for N in C5 C6 CP5 CP6 C16 C17 C19 C20 CF19 CF20; do echo "$(sha256sum "$H/libJit_fx2_$N.so" | cut -d' ' -f1) $(stat -c %s "$H/libJit_fx2_$N.so") $N (6.9K)"; done
 cd "$H"
 # Pull request 19 of the public repo (merged 2026-11-29): HEVC at 25p on PAL (../hevc25p.md). rdhevc.c / s25hevc.c include fx2read.c (built

@@ -1,10 +1,17 @@
 @echo off
-set "VERSION=1.1"
+rem SPDX-License-Identifier: GPL-3.0-only
+rem Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+rem Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+rem For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+rem never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
+set "VERSION=1.4"
 title FX2 open gate check - kit %VERSION%
 rem FX2 (firmware 1.01): read-only check of the open-gate sites. Verdict READY / NOT READY.
 rem READ-ONLY: nothing in the camera's memory or settings is changed. Extra options are passed on, e.g.  --dry-run  --selftest
 cd /d "%~dp0"
 echo ==== FX2 open gate check (read-only), kit %VERSION% ====
+echo FX2 open gate test kit %VERSION% (build 9bfdcfe4d638ff0aebefe4f1bc7fb27f) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern
+echo GPL-3.0-only with additional terms (see NOTICE). No warranty: patching a camera is at your own risk.
 if not exist ".venv\Scripts\python.exe" (
   echo Python environment missing: run setup.cmd first.
   pause

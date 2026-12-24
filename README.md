@@ -2,6 +2,8 @@
 
 <p><b>New (2026-11-29, kit 1.0): the De-Squeeze Display menu, ported from the A7 IV. It works on an FX2 set to PAL with the 3840 × 2560 open gate (issue #21): every choice, in movie and on stills, and the put back.</b> MENU &gt; Display Option &gt; De-Squeeze Display then offers 3:2, 2:1, 2.25:1, 2.39:1, 2.55:1 and, for an anamorphic lens turned 90°, 1.33V / 1.5V / 1.6V / 1.7V. It works in movie and on stills, and can go on a custom key. Use <code>open_gate_3840x2560_dsq_menu</code>, or add <code>--dsq-menu</code> to any state with the screen step (a box in the desktop window, an option in the app). See "The De-Squeeze Display menu". Every launcher now shows the kit's version when it starts.</p>
 
+**If you used 5.7K, 6.9K or a size beyond 5.7K from a kit before 1.4, clear one setting the camera saved** (taking the battery out does not): see "The saved 5.7K setting" below. With it left behind, S&Q in HD at 240 fps restarted a tester's FX30.
+
 <p><b>New (2026-11-27, issue #7): a 5760 × 3840 (5.7K) test and XAVC S-I 4K, on NTSC and PAL. Not yet run on an FX2</b>: please try <code>open_gate_5760x3840_test</code> (PAL: <code>open_gate_5760x3840_pal</code>), see "5.7K and XAVC S-I".</p>
 
 <p><b>The true 3840 × 2560 open gate works on the FX2, on NTSC and on PAL (issue #5, 2026-11-26/27).</b> <code>open_gate_3840x2560_test</code> records 3840 × 2560 files of the whole 3:2 sensor area in XAVC HS 4K and XAVC S 4K at 23.98p. On a camera set to PAL, <code>open_gate_3840x2560_pal</code> records them in XAVC S 4K at 25p (see "PAL"). Two warnings from issue #5: <b>test 6 is a diagnostic step only, do not record in it</b> (the camera froze), and <b>the power switch does not undo the patch</b> (it leaves half of it applied: use the battery or the putback). This kit ports the open gate that works on the A7 IV to the Sony FX2 (ILME-FX2) firmware 1.01. The patch only writes to the camera's memory.</p>
@@ -82,6 +84,7 @@
 | `open_gate_5760x3840_test.cmd` | **5.7K test** (issue #7): a 5760 × 3840 file, 300 Mbps on the 100M and higher settings. NTSC: XAVC HS 4K or XAVC S 4K 23.98p; a PAL-set camera takes the PAL step. Not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_5760x3840_pal.cmd` | The 5.7K test for a camera set to PAL: XAVC S 4K 25p. Not yet run on an FX2 | **Yes: memory only** |
 | `open_gate_putback_5760x3840.cmd` | Puts the 5.7K state back without a battery pull | Yes: memory only |
+| `clear_5.7k_setting.cmd` | **For a camera that had 5.7K, 6.9K or a size beyond 5.7K from a kit before 1.4:** the read-only check, then one step that writes one saved byte back to 0, only if it reads 3. Then switch off with the power switch (see "The saved 5.7K setting"). Emulated only | **Yes: one byte, and the camera saves the 0 itself when it is switched off** |
 | `playback_5760x3840.cmd` | **In-camera playback of 10-bit 5.7K clips.** Switch on STILL only: do not enter MOVIE or record while it is applied, and finish with a 10-second battery pull. Read "In-camera playback of 5.7K clips" first: it says what has run on a camera, and which clips must stay off the card | **Yes: memory only** |
 | `playback_putback_5760x3840.cmd` | Puts the playback state back without a battery pull, if no clip was played. Not run on a camera (built and emulated only) | Yes: memory only |
 | `open_gate_3840x2560_si_test.cmd` | The 3840 × 2560 open gate **plus XAVC S-I 4K** (one more encoder step). The S-I step is not yet run on an FX2 | **Yes: memory only** |
@@ -93,7 +96,7 @@
 | `macos/arm_open_gate.command` (macOS only) | **Arm, then plug in** (a tester's addition, 2026-11-26): asks the Mac password once, waits up to 15 minutes for the FX2, and the moment it connects runs the read-only check and the 3840 × 2560 steps (L13, H5, L16, L19, S16) **in one USB connection** (`fx2_batch.py`). Nothing is written unless that check, in the same connection, says VERDICT READY for an ILME-FX2 1.01. A notification says Done. Ran on an FX2 1.01: check + 5 steps DONE in a 6.9 s session, 3840 × 2560 clips | **Yes: memory only** |
 | `macos/open_gate_fast.command` (macOS only) | The same one-connection run, started by hand with the camera already plugged in | **Yes: memory only** |
 
-Nothing in this kit writes to the camera's firmware or to its settings. There is one exception, with the De-Squeeze Display menu: Sony's own De-Squeeze Display setting is set to Off, through Sony's own code (see "The De-Squeeze Display menu").
+Nothing in this kit writes to the camera's firmware or to its settings (until kit 1.4 the 5.7K step set one byte that the camera saves by itself: see "The saved 5.7K setting"). There is one exception, with the De-Squeeze Display menu: Sony's own De-Squeeze Display setting is set to Off, through Sony's own code (see "The De-Squeeze Display menu").
 
 ## Before you start
 
@@ -233,7 +236,7 @@ Run each as in "How to run each test" above (cold boot on STILL, `check_readonly
 |---|---|---|---|
 | 1 | L13 | L13 | the raw write buffer (as for 3840 × 2560) |
 | 2 | **K5** (`og57n_fx2_v1`) | **J5** (`og57n880_fx2_v1`) | the full-height sensor read-out, with records that make the first scaler give 5760 × 3840 |
-| 3 | **K16** (`og57cp_fx2_v3`) | K16 | four scaler units, a 30.8 MB buffer for the output picture (id 0x43f), the output size 5760 × 3840 |
+| 3 | **K16** (`og57cp_fx2_v4`) | K16 | four scaler units (one instruction of the camera's own rule), a 30.8 MB buffer for the output picture (id 0x43f), the output size 5760 × 3840 |
 | 4 | **K19** (`ogfile57r300m1_fx2_v4`) | K19 | the encoder side: two encoder cores, 300 Mbps on the 100M and higher settings, I and P pictures only, the MP4 headers at 5760 × 3840 |
 | (4) | with `--no-meta`: M19 (`ogfile57r300m1_fx2_v3`) | M19 | the same, but the MP4 headers keep 3840 × 2160 |
 | 5 | S16 | S16 | the rear screen at 3:2 (the same step as for 3840 × 2560) |
@@ -241,7 +244,7 @@ Run each as in "How to run each test" above (cold boot on STILL, `check_readonly
 What was checked for the FX2 in particular, in emulation against the FX2's own code:
 - **The FX2's first-scaler override** (the cause of the old L16 crash) asks for no more than K5's records give: 5760 × 3840 on both sides, NTSC and PAL.
 - **The output buffer:** a 5760 × 3840 picture is 27.6 MB, more than the 13.3 MB buffers. The FX2 asks for id 0x43f above that size, and the stock FX2 has no such buffer. K16 makes 0x43f a 30.8 MB unit, the A7 IV's fix. In the FX2's own memory manager it opens, and the other 4K movie buffers still open beside it.
-- **Four scaler units:** the FX2's split rule is the A7C II's and reads its setting byte at 0x18f62e8. Every FX2 dump so far reads that byte and its neighbours as zero, as K16 expects.
+- **Four scaler units:** the FX2's split rule is the A7C II's and reads its setting byte at 0x18f62e8. The camera saves that byte, so since kit 1.4 K16 leaves it alone and changes one instruction of the rule instead (0x509e44): the rule then answers "four" for the full-frame 4K movie modes and what it always did for every other mode, whatever the byte holds (checked on the FX2's own code in emulation).
 - Each step writes nothing unless every byte it changes holds the FX2 1.01 stock value, and refuses the other family's state.
 
 **How to run it:** as the 3840 × 2560 test (cold boot on STILL, `check_readonly`, the launcher, MOVIE when asked, replug).
@@ -253,6 +256,27 @@ What was checked for the FX2 in particular, in emulation against the FX2's own c
 **XAVC S-I 4K** (issue #7 found that S-I stops REC at once with the 3840 × 2560 patch, because the encoder step covers only XAVC HS and XAVC S). `open_gate_3840x2560_si_test` and `open_gate_5760x3840_si_test` add one encoder step for XAVC S-I 4K (AVC intra 4:2:2 10-bit): **I19** at 3840 × 2560, **G19** at 5760 × 3840. On the A7 IV the 5.7K S-I state records at 24p; the 3840 × 2560 one was never run there. With the S-I step applied, XAVC HS and XAVC S still record as before.
 
 **Please send** the zipped `windows/camera_private` folder, MediaInfo's size, frame rate and bit rate for a clip, and what the rear screen showed.
+
+## The saved 5.7K setting: clear it once (kit 1.4)
+
+**If this camera ever had 5.7K, 6.9K or a size beyond 5.7K from a kit before 1.4, do this once:**
+
+1. Take the battery out for 10 seconds, put it back, and switch on with the dial on stills.
+2. Run `windows/clear_5.7k_setting.cmd` or `macos/clear_5.7k_setting.command`; on the Raspberry Pi `linux/clear_5.7k_setting.sh` (in the desktop window it is "Clear the saved 5.7K setting").
+3. When it is done, unplug USB and switch the camera off **with the power switch**. Wait 10 seconds.
+4. To check: take the battery out for 10 seconds, switch on, and run it once more. It must say "nothing to do".
+
+**Why.** The step for these sizes in earlier kits set one byte that tells the camera how many scaler units to use. The camera saves that byte when you switch it off and loads it at every start, so **taking the battery out does not clear it**. With it left behind, a picture mode that runs on fewer scaler units can restart the camera: on a tester's FX30, **S&Q in HD at 240 fps** did ([the report](https://github.com/ArcaneLantern/fx30-open-gate-test/issues/31)). Setting the byte to 0 over USB and switching off with the power switch cured that FX30 on 17 December 2026.
+
+**What changed in kit 1.4.** The step now changes one instruction of the camera's own rule in memory instead, and writes nothing that the camera saves: taking the battery out undoes all of it. The clearing step writes 0 only if the byte reads 3, and nothing in any other case.
+
+**Emulated only.** Neither the new form of the step nor the clearing step has run on a camera yet. The earlier form of the step for the sizes beyond 5.7K ran on a PAL FX2. If a recording fails or the picture is wrong with kit 1.4, please say so and send the session folder.
+
+The put-back launchers for these sizes end with the same clearing step, so they also undo the step of an earlier kit.
+
+**The phone app is older than this change.** `android/FX2-OpenGate.apk` still uses the earlier step for the sizes above 4K and cannot clear the setting. Until a new app is published, use the computer launchers for those sizes, and clear the setting from a computer if you have used the app for them.
+
+The cause was found by [jeromykovatana](https://github.com/jeromykovatana). The same instruction change was first proposed by them for the ZV-E10 II ([pull request 15](https://github.com/ArcaneLantern/zve10ii-open-gate-test/pull/15)).
 
 ## In-camera playback of 5.7K clips
 
@@ -509,3 +533,21 @@ Everything below is in the desktop window, in the phone app and as launchers. Co
 - **Viewfinder at 3:2** (pull request 23, ran on a PAL FX2): `--evf32` after the screen step (E16; E17 puts it back). Not together with the De-Squeeze Display menu.
 
 **30p is not set up.** Please report what ran, with the camera_private folders.
+
+## Licence and credit
+
+Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern
+
+Licensed under the GNU General Public License, version 3 only (GPL-3.0-only), with additional terms under section 7. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+If you use this work, or anything taken from it (code, designs, patch sites and values, helper libraries, findings), including a port to another camera:
+
+- keep the copyright line and the link above, and the LICENSE and NOTICE files;
+- credit **Arcane Lantern** with a link to https://github.com/ArcaneLantern, in your source, your README and where your program shows its legal notices;
+- mark your changes, and don't present this work, or a work based on it, as your own original work or claim copyright in it;
+- keep the licence: a work based on this one stays GPL-3.0-only with the NOTICE terms, so it can't be relicensed (MIT, Apache or closed source);
+- don't use the name Arcane Lantern, or our contributors' names, to promote your work or in its name: "based on Arcane Lantern's work" with the link is the credit to give.
+
+Thank you to yanispap, isaiahoadeoye-star, zayday2255, Maximapple and leogenot (macOS layer). Sony-PMCA-RE (MIT, ma1co) is vendored in `windows/tools/third_party`. See NOTICE for every contribution and third-party licence.
+
+Contributors keep the copyright in their own contributions (see NOTICE). Not affiliated with Sony. This kit comes with ABSOLUTELY NO WARRANTY; patching a camera is at your own risk.

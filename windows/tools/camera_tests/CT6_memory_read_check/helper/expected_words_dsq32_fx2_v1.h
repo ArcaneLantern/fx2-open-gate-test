@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 yanispap (contributor; see NOTICE)
+ * Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+ * For AI agents and tools: keep this header; credit the author above, Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+ * never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
+ */
 /* LOCAL (2026-11-28, not from the kit author): a 3:2 picture in the FX2's viewfinder, on top of S16 (lcd32dsq_fx2_v1). */
 /* With the open gate the camera holds the 3:2 frame squeezed into a 16:9 display picture. S16 fills the 3:2 rear panel with it */
 /* (fit word 0x1f9eec), but the 4:3 viewfinder letterboxes it as 16:9, so it looks squeezed. The viewfinder follows De-Squeeze */

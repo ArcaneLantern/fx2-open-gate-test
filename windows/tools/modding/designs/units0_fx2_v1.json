@@ -1,0 +1,41 @@
+{
+ "design": "units0_fx2_v1",
+ "build": "fx2_101",
+ "title": "The saved scaler unit-count byte back to the camera's own 0, where an earlier 5.7K step left a 3",
+ "kind": "ram_words",
+ "generated_by": "build/build_og57cp_volatile.py",
+ "split_rule": "0x509df8",
+ "levels": [
+  16
+ ],
+ "status": "built; emulated only",
+ "sites": [
+  {
+   "ram_address": "0x18f62e8",
+   "old": "03000000",
+   "new": "00000000"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0x18f62e0",
+   "bytes": "0000000000000000"
+  },
+  {
+   "ram_address": "0x18f62ec",
+   "bytes": "00000000"
+  },
+  {
+   "ram_address": "0x509e34",
+   "bytes": "04210ce00121062d08bf022107e00222"
+  },
+  {
+   "ram_address": "0x509e48",
+   "bytes": "18bf0421002808bf114646f2d822c0f2"
+  },
+  {
+   "ram_address": "0x509e58",
+   "bytes": "8f12127c013ad3b2022b03d851b215a2"
+  }
+ ]
+}

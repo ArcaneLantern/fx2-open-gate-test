@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """FX2 1.01 (fx2_101) versions of the A7 IV 6.02 sensor-and-record designs (FX2 port, 2026-11-25).
 
   work/venv/Scripts/python.exe -I -B build/build_og_fx2.py     (needs Unicorn: run with C:\\Python313\\python.exe -B if the venv lacks it)

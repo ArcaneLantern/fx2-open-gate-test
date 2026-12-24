@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 yanispap (contributor; see NOTICE)
+# Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit the author above, Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """FX2 1.01 first-stage split planner (full-width mode 0x880), rebuilt from the recdump stock records and the two designs.
 params(W, H) computes the planner's geometry with the rules decoded 2026-11-28 (see NOTES.md, "recdump RESULT"). Imported by
 gen_width_records.py; run alone it checks the rules against og57n880 (5760x3840) and ogsq880 (4336x2438) anchor words."""

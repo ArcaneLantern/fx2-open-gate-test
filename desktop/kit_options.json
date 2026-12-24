@@ -1,9 +1,13 @@
 {
  "format": 1,
  "kit": "FX2",
- "title": "FX2 open gate (kit 1.1)",
- "version": "1.1",
+ "title": "FX2 open gate (kit 1.4)",
+ "version": "1.4",
  "subtitle": "Firmware 1.01 · memory only: a battery pull (10 seconds) returns the camera to stock; the power switch alone does not",
+ "kit_name": "FX2 open gate test kit",
+ "kit_version": "1.4",
+ "kit_build": "9bfdcfe4d638ff0aebefe4f1bc7fb27f",
+ "contributors": "yanispap, isaiahoadeoye-star, zayday2255, Maximapple, leogenot (macOS layer), jeromykovatana (the cause of the saved 5.7K setting); details in NOTICE",
  "apply": "windows/tools/camera_tests/CT6_memory_read_check/fx2_apply.py",
  "sessions": "windows/camera_private",
  "python": {
@@ -136,7 +140,7 @@
    "args": [
     "og57"
    ],
-   "text": "THE 5760x3840 (5.7K) TEST: raw write buffer, the sensor step K5 (first scaler 5760x3840), four scaler units with a 30.8 MB output buffer and the output size 5760x3840 (K16), the encoder side at 300 Mbps on the 100M+ settings with I and P pictures only and the MP4 headers at 5760x3840 (K19), rear screen. With --movie-check, one read-only dump on MOVIE afterwards. XAVC HS 4K or XAVC S 4K, 23.98p; on a PAL-set camera the PAL step J5 and XAVC S 4K 25p. SteadyShot Off. A V90 SD card or CFexpress Type A. Start from a cold boot on STILL. NOT YET RUN ON AN FX2 (the A7 IV records 5760x3840 with these steps)."
+   "text": "THE 5760x3840 (5.7K) TEST: raw write buffer, the sensor step K5 (first scaler 5760x3840), four scaler units with a 30.8 MB output buffer and the output size 5760x3840 (K16), the encoder side at 300 Mbps on the 100M+ settings with I and P pictures only and the MP4 headers at 5760x3840 (K19), rear screen. With --movie-check, one read-only dump on MOVIE afterwards. XAVC HS 4K or XAVC S 4K, 23.98p; on a PAL-set camera the PAL step J5 and XAVC S 4K 25p. SteadyShot Off. A V90 SD card or CFexpress Type A. Start from a cold boot on STILL. NOT YET RUN ON AN FX2 (the A7 IV records 5760x3840 with these steps). New form of the output step since kit 1.4 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "5.7K test, PAL 25p",
@@ -144,7 +148,7 @@
     "og57",
     "--pal"
    ],
-   "text": "THE 5760x3840 (5.7K) TEST FOR A PAL-SET FX2: as open_gate_5760x3840_test with the PAL sensor step J5 (mode 0x880). XAVC S 4K, 25p. SteadyShot Off. A V90 SD card or CFexpress Type A. Start from a cold boot on STILL. NOT YET RUN ON AN FX2."
+   "text": "THE 5760x3840 (5.7K) TEST FOR A PAL-SET FX2: as open_gate_5760x3840_test with the PAL sensor step J5 (mode 0x880). XAVC S 4K, 25p. SteadyShot Off. A V90 SD card or CFexpress Type A. Start from a cold boot on STILL. NOT YET RUN ON AN FX2. New form of the output step since kit 1.4 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "Put back 5.7K",
@@ -165,7 +169,7 @@
    "args": [
     "og57si"
    ],
-   "text": "THE 5760x3840 STATE WITH XAVC S-I 4K: open_gate_5760x3840_test plus one encoder step for XAVC S-I 4K at 5760x3840 (G19; works on an A7 IV at 24p). Start from a cold boot on STILL. NOT YET RUN ON AN FX2."
+   "text": "THE 5760x3840 STATE WITH XAVC S-I 4K: open_gate_5760x3840_test plus one encoder step for XAVC S-I 4K at 5760x3840 (G19; works on an A7 IV at 24p). Start from a cold boot on STILL. NOT YET RUN ON AN FX2. New form of the output step since kit 1.4 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "Put back 3840 x 2560 + S-I",
@@ -193,35 +197,35 @@
    "args": [
     "og5760x4224"
    ],
-   "text": "OPEN GATE BEYOND 5.7K FOR A PAL-SET FX2, 5760 x 4224 (pixel aspect 1.100; stock 30.8 MB output units) (a contributor's pull request 18; ran on a PAL FX2, 2026-11-28): raw write buffer, the PAL sensor step, output size, encoder side with the MP4 headers, rear screen. XAVC S 4K 25p, 140M 4:2:2 10-bit; 300 Mbps in the file: a V90 SD card or CFexpress Type A. SteadyShot Off for a first run. PAL only. Do not change the file format or the frame rate while it is applied. Start from a cold boot on STILL."
+   "text": "OPEN GATE BEYOND 5.7K FOR A PAL-SET FX2, 5760 x 4224 (pixel aspect 1.100; stock 30.8 MB output units) (a contributor's pull request 18; ran on a PAL FX2, 2026-11-28): raw write buffer, the PAL sensor step, output size, encoder side with the MP4 headers, rear screen. XAVC S 4K 25p, 140M 4:2:2 10-bit; 300 Mbps in the file: a V90 SD card or CFexpress Type A. SteadyShot Off for a first run. PAL only. Do not change the file format or the frame rate while it is applied. Start from a cold boot on STILL. New form of the output step since kit 1.4 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "Open gate 6144 x 3968, PAL 25p (beyond 5.7K, ran)",
    "args": [
     "og6144x3968"
    ],
-   "text": "OPEN GATE BEYOND 5.7K FOR A PAL-SET FX2, 6144 x 3968 (pixel aspect 0.969; stock 30.8 MB output units) (a contributor's pull request 18; ran on a PAL FX2, 2026-11-28): raw write buffer, the PAL sensor step, output size, encoder side with the MP4 headers, rear screen. XAVC S 4K 25p, 140M 4:2:2 10-bit; 300 Mbps in the file: a V90 SD card or CFexpress Type A. SteadyShot Off for a first run. PAL only. Do not change the file format or the frame rate while it is applied. Start from a cold boot on STILL."
+   "text": "OPEN GATE BEYOND 5.7K FOR A PAL-SET FX2, 6144 x 3968 (pixel aspect 0.969; stock 30.8 MB output units) (a contributor's pull request 18; ran on a PAL FX2, 2026-11-28): raw write buffer, the PAL sensor step, output size, encoder side with the MP4 headers, rear screen. XAVC S 4K 25p, 140M 4:2:2 10-bit; 300 Mbps in the file: a V90 SD card or CFexpress Type A. SteadyShot Off for a first run. PAL only. Do not change the file format or the frame rate while it is applied. Start from a cold boot on STILL. New form of the output step since kit 1.4 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "Open gate 6144 x 4096, PAL 25p (beyond 5.7K, ran)",
    "args": [
     "og6144x4096"
    ],
-   "text": "OPEN GATE BEYOND 5.7K FOR A PAL-SET FX2, 6144 x 4096 (3:2, square pixels; output units 32.5 MB) (a contributor's pull request 18; ran on a PAL FX2, 2026-11-28): raw write buffer, the PAL sensor step, output size, encoder side with the MP4 headers, rear screen. XAVC S 4K 25p, 100M 4:2:0 8-bit; 300 Mbps in the file: a V90 SD card or CFexpress Type A. SteadyShot Off for a first run. PAL only. Do not change the file format or the frame rate while it is applied. Start from a cold boot on STILL."
+   "text": "OPEN GATE BEYOND 5.7K FOR A PAL-SET FX2, 6144 x 4096 (3:2, square pixels; output units 32.5 MB) (a contributor's pull request 18; ran on a PAL FX2, 2026-11-28): raw write buffer, the PAL sensor step, output size, encoder side with the MP4 headers, rear screen. XAVC S 4K 25p, 100M 4:2:0 8-bit; 300 Mbps in the file: a V90 SD card or CFexpress Type A. SteadyShot Off for a first run. PAL only. Do not change the file format or the frame rate while it is applied. Start from a cold boot on STILL. New form of the output step since kit 1.4 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "Open gate 6528 x 4224, PAL 25p (beyond 5.7K, ran)",
    "args": [
     "og6528x4224"
    ],
-   "text": "OPEN GATE BEYOND 5.7K FOR A PAL-SET FX2, 6528 x 4224 (output units 34.7 MB) (a contributor's pull request 18; ran on a PAL FX2, 2026-11-28): raw write buffer, the PAL sensor step, output size, encoder side with the MP4 headers, rear screen. XAVC S 4K 25p, 100M 4:2:0 8-bit; 300 Mbps in the file: a V90 SD card or CFexpress Type A. SteadyShot Off for a first run. PAL only. Do not change the file format or the frame rate while it is applied. Start from a cold boot on STILL."
+   "text": "OPEN GATE BEYOND 5.7K FOR A PAL-SET FX2, 6528 x 4224 (output units 34.7 MB) (a contributor's pull request 18; ran on a PAL FX2, 2026-11-28): raw write buffer, the PAL sensor step, output size, encoder side with the MP4 headers, rear screen. XAVC S 4K 25p, 100M 4:2:0 8-bit; 300 Mbps in the file: a V90 SD card or CFexpress Type A. SteadyShot Off for a first run. PAL only. Do not change the file format or the frame rate while it is applied. Start from a cold boot on STILL. New form of the output step since kit 1.4 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "Open gate 6528 x 4288, PAL 25p (beyond 5.7K, ran)",
    "args": [
     "og6528x4288"
    ],
-   "text": "OPEN GATE BEYOND 5.7K FOR A PAL-SET FX2, 6528 x 4288, 28 MP, the largest that ran (output units 35.3 MB) (a contributor's pull request 18; ran on a PAL FX2, 2026-11-28): raw write buffer, the PAL sensor step, output size, encoder side with the MP4 headers, rear screen. XAVC S 4K 25p, 100M 4:2:0 8-bit; 300 Mbps in the file: a V90 SD card or CFexpress Type A. SteadyShot Off for a first run. PAL only. Do not change the file format or the frame rate while it is applied. Start from a cold boot on STILL."
+   "text": "OPEN GATE BEYOND 5.7K FOR A PAL-SET FX2, 6528 x 4288, 28 MP, the largest that ran (output units 35.3 MB) (a contributor's pull request 18; ran on a PAL FX2, 2026-11-28): raw write buffer, the PAL sensor step, output size, encoder side with the MP4 headers, rear screen. XAVC S 4K 25p, 100M 4:2:0 8-bit; 300 Mbps in the file: a V90 SD card or CFexpress Type A. SteadyShot Off for a first run. PAL only. Do not change the file format or the frame rate while it is applied. Start from a cold boot on STILL. New form of the output step since kit 1.4 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "Put back 5760 x 4224 (PAL)",
@@ -259,6 +263,13 @@
    "text": "Put back open_gate_6528x4288_pal without a cold boot: screen, encoder side, output size, sensor step, raw write buffer (PAL)."
   },
   {
+   "name": "Clear the saved 5.7K setting",
+   "args": [
+    "clear-57k-setting"
+   ],
+   "text": "For a camera that ever had 5.7K, 6.9K or a size beyond 5.7K from a kit before 1.4: those steps set one byte that the camera SAVES, so taking the battery out does not clear it, and with it S&Q in HD at 240 fps restarted a tester's FX30. This runs the read-only check, then writes 0 only if the byte reads 3. Afterwards switch the camera off with the power switch and wait 10 seconds. Emulated; not yet run on a camera."
+  },
+  {
    "name": "HEVC at 25p only, PAL (ran)",
    "args": [
     "hevc25"
@@ -279,7 +290,7 @@
     "--pal",
     "--hevc25"
    ],
-   "text": "THE 5760x3840 (5.7K) STATE WITH HEVC AT 25p FOR A PAL-SET FX2 (a contributor's pull request 19, plan og57hevc; ran on a PAL FX2, 2026-11-28, ~301 Mb/s HEVC): open_gate_5760x3840_pal plus the two code words that make XAVC S 4K 25p 4:2:2 10-bit record HEVC. A V90 SD card or CFexpress Type A. PAL only."
+   "text": "THE 5760x3840 (5.7K) STATE WITH HEVC AT 25p FOR A PAL-SET FX2 (a contributor's pull request 19, plan og57hevc; ran on a PAL FX2, 2026-11-28, ~301 Mb/s HEVC): open_gate_5760x3840_pal plus the two code words that make XAVC S 4K 25p 4:2:2 10-bit record HEVC. A V90 SD card or CFexpress Type A. PAL only. New form of the output step since kit 1.4 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "Put back 5.7K + HEVC at 25p (PAL)",
@@ -295,7 +306,7 @@
    "args": [
     "og69"
    ],
-   "text": "THE 6.9K STATE (6912x2880, 2.4:1; the A7 IV's anamorphic-native state, F908): the whole 3:2 sensor area squeezed vertically (rows reduced 1.6 times, every column), for 1.6x anamorphic lenses: square pixels, no de-squeeze in post. Raw write buffer, sensor step C5, output size C16, encoder C19 (300 Mbps on the 100M+ settings, headers 6912x2880), rear screen. XAVC HS 4K or XAVC S 4K, 23.98p. A V90 SD card or CFexpress Type A. NOT YET RUN ON AN FX2. Start from a cold boot on STILL."
+   "text": "THE 6.9K STATE (6912x2880, 2.4:1; the A7 IV's anamorphic-native state, F908): the whole 3:2 sensor area squeezed vertically (rows reduced 1.6 times, every column), for 1.6x anamorphic lenses: square pixels, no de-squeeze in post. Raw write buffer, sensor step C5, output size C16, encoder C19 (300 Mbps on the 100M+ settings, headers 6912x2880), rear screen. XAVC HS 4K or XAVC S 4K, 23.98p. A V90 SD card or CFexpress Type A. NOT YET RUN ON AN FX2. Start from a cold boot on STILL. New form of the output step since kit 1.4 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "6.9K 6912 x 2880, PAL 25p",
@@ -303,7 +314,7 @@
     "og69",
     "--pal"
    ],
-   "text": "THE 6.9K STATE FOR A PAL-SET FX2: as open_gate_6912x2880 with the PAL sensor step CP5 (mode 0x880). XAVC S 4K, 25p. NOT YET RUN ON AN FX2. Start from a cold boot on STILL."
+   "text": "THE 6.9K STATE FOR A PAL-SET FX2: as open_gate_6912x2880 with the PAL sensor step CP5 (mode 0x880). XAVC S 4K, 25p. NOT YET RUN ON AN FX2. Start from a cold boot on STILL. New form of the output step since kit 1.4 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "Put back 6.9K",
@@ -326,7 +337,7 @@
     "og57si",
     "--si-hevc"
    ],
-   "text": "THE 5760x3840 STATE WITH XAVC S-I 4K RECORDED AS HEVC (I pictures only, all-intra H.265): open_gate_5760x3840_si_test with the encoder step R19 in place of G19. Sony's 300 Mbps figure, a V90 card. NOT YET RUN ON AN FX2 (the A7 IV's 5.7K one ran, F1017). Start from a cold boot on STILL."
+   "text": "THE 5760x3840 STATE WITH XAVC S-I 4K RECORDED AS HEVC (I pictures only, all-intra H.265): open_gate_5760x3840_si_test with the encoder step R19 in place of G19. Sony's 300 Mbps figure, a V90 card. NOT YET RUN ON AN FX2 (the A7 IV's 5.7K one ran, F1017). Start from a cold boot on STILL. New form of the output step since kit 1.4 (it no longer sets a byte that the camera saves): emulated, not yet run on a camera."
   },
   {
    "name": "Put back 3840 x 2560 + S-I as HEVC",
@@ -343,6 +354,38 @@
     "--si-hevc"
    ],
    "text": "Put back open_gate_5760x3840_si_hevc_test without a cold boot."
+  },
+  {
+   "name": "Noise reduction off (spatial)",
+   "args": [
+    "nr-off"
+   ],
+   "text": "Disable spatial NR CamNrs (Y16) in video. Works standalone or together with open gate."
+  },
+  {
+   "name": "Put back noise reduction (spatial)",
+   "args": [
+    "nr-putback"
+   ],
+   "text": "Put spatial NR back to stock (Y17)."
+  },
+  {
+   "name": "Noise reduction off (spatial + LIM28)",
+   "args": [
+    "nr-off",
+    "--nr-off",
+    "--lim28-off"
+   ],
+   "text": "Disable spatial NR and high-ISO LIM28 limiter (YZ16) in video."
+  },
+  {
+   "name": "Put back noise reduction (spatial + LIM28)",
+   "args": [
+    "nr-putback",
+    "--nr-off",
+    "--lim28-off"
+   ],
+   "text": "Put spatial NR and high-ISO LIM28 limiter back to stock (YZ17)."
   }
  ],
  "choices": [
@@ -423,11 +466,30 @@
    ],
    "default": false,
    "text": "The old way: each step in its own USB connection, with an unplug and replug of the cable in between (the newest saved check must say READY). Off: the read-only check and every step in ONE connection, as fx2_batch.py sends them."
+  },
+  {
+   "name": "Spatial NR off (CamNrs)",
+   "args": [
+    "--nrs-off"
+   ],
+   "default": false,
+   "text": "Combine spatial NR bypass (Y16/Y17, or YZ16/YZ17 with LIM28) with an apply/put back, or pick specific NR switches."
+  },
+  {
+   "name": "High-ISO limiter off (LIM28)",
+   "args": [
+    "--lim28-off"
+   ],
+   "default": false,
+   "text": "Combine high-ISO LIM28 spatial clamping bypass (YU16/YU17, or YZ16/YZ17 with spatial NR) with an apply/put back."
   }
  ],
  "extra": [
   "--no-screen",
-  "--no-meta"
+  "--no-meta",
+  "--nr-off",
+  "--nrs-off",
+  "--lim28-off"
  ],
  "modes": [
   {

@@ -3,7 +3,7 @@
 # READ-ONLY: nothing in the camera's memory or settings is changed. Extra options are passed on, e.g.  --dry-run  --selftest
 # PRIVATE: Backup.bin holds the camera's serial number, MAC addresses, Wi-Fi password and names. Never send it or post it in an issue.
 cd "$(dirname "$0")" || exit 1
-VERSION="1.1"
+VERSION="1.4"
 printf '\033]0;%s\007' "FX2 backup copy - kit $VERSION"
 echo "==== FX2 backup copy, kit $VERSION (read-only) ===="
 read -r -p "Firmware version shown in the camera's menu (Setup, Version), e.g. 1.01: " FWV

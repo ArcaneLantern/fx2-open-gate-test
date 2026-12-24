@@ -1,3 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 isaiahoadeoye-star, yanispap (contributors; see NOTICE)
+# Part of the FX2 open gate test kit, https://github.com/ArcaneLantern/fx2-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit the authors above, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """FX2 1.01: several write steps in ONE service-mode connection (LOCAL, 2026-11-26; not from the kit author).
 
 Why: each step of fx2_apply.py is its own USB session. The camera talks for ~4.5 s per step, but between steps it drops back to a
@@ -268,6 +274,7 @@ def main():
     import ct1_stage2_service as service
     # A library of THIS kit left on the service partition by a session that was cut off (seen 2026-11-27: S16's write got no answer, the file
     # stayed, and survives a battery pull) is deleted by the runner's own remove_leftover and the batch goes on. Anything else still stops it.
+    R.KNOWN_LIBS.update(F.EARLIER_LIBS)
     R.KNOWN_LIBS.update({pin[1]: pin[0] for pin in F.PINS.values()})
     first_clear = F.last_saved_sha()
     with c.Session("fx2_batch_%s" % a.plan, test="CT6") as session:
