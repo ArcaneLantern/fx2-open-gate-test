@@ -19,6 +19,8 @@ whole page, direction 0, into the allocated buffer is accepted). Cases, for both
   fx3          the FX3 7.02 files and coprocessor image                             -> identity DIFFERS, verdict NOT READY
   no-reserve   a command line without the av-cam reservation                        -> av-cam.bin not read, NOT READY
   exists       a result file already present                                        -> nothing done
+and for the backup library (backup_cases, 2026-12-12; a made-up Backup.bin, never a camera's): the whole file is in the result, nothing
+but the proc files, the three libraries and /setting/Backup.bin is opened, no import is called (no coprocessor read, no /dev/mem).
 and the other way round, the published check libraries of the FX3, ZV-E1 and A7S III kits run on a stock FX2: each must say NOT READY
 (an FX2 owner might run one of those kits; their apply scripts start only after a READY check).
 """
@@ -128,7 +130,7 @@ PAL_DUMP = ROOT / "evidence/fx2/tester_2026-11-26_pal/zip/camera_private/CT6_202
 PAL_DESIGN = {"squeeze": "ogsq880_fx2_v1", "real": "ogh2560880_fx2_v1"}
 
 
-def model(build="fx2_101", applied=False, screen=True, reserve=True, exists=False, enc="ogfile2560_hs_s_fx2_v2", test=None, pal=None):
+def model(build="fx2_101", applied=False, screen=True, reserve=True, exists=False, enc="ogfile2560_hs_s_fx2_v2", test=None, pal=None, backup=None):
     cp = bytearray(ex(build, "nflasha8/cpapp-b.bin"))
     av = bytearray(ex(build, "nflasha3/av-cam.bin"))
     libs = {n: ex(build, "nflasha15/lib" + n) for n in ("/libmpr.so", "/libsencore.so", "/libJiritsu.so")}
@@ -207,6 +209,8 @@ def model(build="fx2_101", applied=False, screen=True, reserve=True, exists=Fals
     dirs = {"/tmp_wbshd", "/proc", "/proc/self", "/sys/module/liro/parameters", "/log", "/usr/lib"}
     if exists:
         files[E.RESULT] = b"earlier result\n"
+    if backup is not None:
+        files["/setting/Backup.bin"] = backup
     phys = {FACTS["avcam_phys"]: bytes([0x5A]) * 0x1000 + bytes(av[0x1000:]),      # the first page is not as in the file on a camera (A7S III, 2026-11-21)
             E.BUF_PHYS & ~0xFFF: bytes(0x2000)}
     own = {lm_at: bytes(lm)}
@@ -331,8 +335,47 @@ def main():
         good = not r.bad and "VERDICT NOT READY" in text and verdict in text and not (set(r.writes) - {E.RESULT})
         print(f"foreign {kit:12} on a stock FX2: {'ok, NOT READY' if good else 'FAILED'}  {r.bad or ''}")
         ok &= good
+    ok &= backup_cases()
     print("ALL PASS" if ok else "FAILED")
     return 0 if ok else 1
+
+
+def backup_cases():
+    """The backup library (fx2read.c -DDUMP=11) on a stock FX2 with made-up Backup.bin files."""
+    sys.path.insert(0, str(HERE.parent))                          # fx2_run.py is one folder up
+    import fx2_run as F
+    lib, ok = (HERE / "libJit_fx2_backup.so").read_bytes(), True
+    allowed = {"/proc/" + n for n in ("version", "cmdline", "iomem", "mounts", "modules", "meminfo", "self/status", "self/maps")}
+    allowed |= {"/usr/lib" + n for n in ("/libmpr.so", "/libsencore.so", "/libJiritsu.so")} | {"/setting/Backup.bin", E.RESULT}
+    for case, blob, want in (("small", F.fake_backup(1000), True), ("2.5 MB", F.fake_backup(2500000), True), ("4 MB - 1", F.fake_backup(4096 * 1024 - 1), True),
+                             # copy_file stops at its cap before it sees the end, so a file of exactly 4 MB is reported cut off too (on the safe side)
+                             ("4 MB", F.fake_backup(4096 * 1024), False), ("over cap", F.fake_backup(4096 * 1024 + 1), False), ("missing", None, False)):
+        opened = []
+        r = Run(lib, 22, *model(backup=blob)[:2], phys=model()[2], cp=model()[3], own=model()[4])
+        real_open = r._sys_openat
+
+        def spy(at, path, flags, mode, *rest, real_open=real_open, r=r):
+            raw = bytes(r.uc.mem_read(path, 256)).split(b"\0")[0].decode()
+            opened.append((raw, flags))
+            if raw == "/setting/Backup.bin" and blob is None:
+                return -2                                          # ENOENT, as the kernel answers for a file that is not there
+            return real_open(at, path, flags, mode, *rest)
+        r._sys_openat = spy
+        r.go()
+        raw = r.writes.get(E.RESULT, b"")
+        info, got, _ = F.backup_file(raw)
+        problems = (["stopped: " + r.bad] if r.bad else []) + (["import called: %s" % r.lib_calls] if r.lib_calls else [])
+        problems += ["opened %s" % p_ for p_, _ in opened if p_ not in allowed]
+        problems += ["opened %s with flags %#x" % (p_, f_) for p_, f_ in opened if p_ != E.RESULT and f_ != 0]
+        problems += [] if set(r.writes) == {E.RESULT} else ["wrote %s" % sorted(r.writes)]
+        problems += [] if raw.endswith(b"== done\n") else ["result not complete"]
+        if want and got != blob:
+            problems.append("the copy is not the file")
+        if not want and got is not None:
+            problems.append("an incomplete copy was taken as whole")
+        print(f"backup {case:9} {'ok' if not problems else 'FAILED'}  result {len(raw):8} bytes, {len(opened)} opens, {info.get('problem') or 'whole'}  {'; '.join(problems)}")
+        ok &= not problems
+    return ok
 
 
 if __name__ == "__main__":
