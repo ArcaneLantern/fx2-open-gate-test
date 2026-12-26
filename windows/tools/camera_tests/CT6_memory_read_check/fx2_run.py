@@ -255,10 +255,10 @@ EARLIER_LIBS = {
 
 WRITE_STEPS.update({
     # d16 / d17 / e16 / e17: open-gate dead/hot-pixel BASE (0x8000) DDX lookup fix in cpapp-b.bin (ddxbase_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
-    "d16": ("libJit_fx2_ddx16.so", "7357d5d2ca5f0984c11d0dee5d0252869a18c236a8394bcabab6eb29f9e30bb3", "apply ddxbase_fx2_v1 step 1 (cave: 29 dead-zero words at 0x00cccf40..0x00cccfb4 < 0xccd000; OFFLINE-EMULATED ONLY)"),
-    "d17": ("libJit_fx2_ddx17.so", "87edcd33972b7b30df5293c9cf1594427d9e6a809f88a70edd05075234144e76", "put back ddxbase_fx2_v1 step 2 (zero 29 cave words at 0x00cccf40..0x00cccfb4)"),
-    "e16": ("libJit_fx2_ddxc16.so", "daae067b28076612a31bc617b5bc4dba74fba5d5116041b5a7200e0019290eb6", "apply ddxbase_fx2_v1 step 2 (1 single atomic commit word at 0x00950b70; OFFLINE-EMULATED ONLY)"),
-    "e17": ("libJit_fx2_ddxc17.so", "f5567aeadfa9b06521a55e5eb1b20a2ef3a211c25e702efc8b615ea814a6951f", "put back ddxbase_fx2_v1 step 1 (1 single atomic commit word at 0x00950b70 back to stock)"),
+    "d16": ("libJit_fx2_ddx16.so", "1ba154d5122c4d010bf954561476683de1a51cb6760f66d3fa150366710fb6da", "apply ddxbase_fx2_v1 step 1 (cave: 29 dead-zero words at 0x00cccf40..0x00cccfb4 < 0xccd000; OFFLINE-EMULATED ONLY)"),
+    "d17": ("libJit_fx2_ddx17.so", "be5644a66679e6e0f7d2f53dd12e41d893b6bf43d059dbbd35cb75ccf5a08481", "put back ddxbase_fx2_v1 step 2 (zero 29 cave words at 0x00cccf40..0x00cccfb4)"),
+    "e16": ("libJit_fx2_ddxc16.so", "a49d254e1969ac3694ae12ae5f891e8454efc8de6541314697170e4eaec8c874", "apply ddxbase_fx2_v1 step 2 (1 single atomic commit word at 0x00950b70; OFFLINE-EMULATED ONLY)"),
+    "e17": ("libJit_fx2_ddxc17.so", "b60bc772001dd787c3e332f0a356e27c6e39a79ff53868a1e115d80f702c7fae", "put back ddxbase_fx2_v1 step 1 (1 single atomic commit word at 0x00950b70 back to stock)"),
     # x19 / x20: scoped 3:2 NRT XML sidecar (.rela.dyn cave 0x69dd8 + hook 0x24f7a4) + Long-GOP AVC level fix (0x21ef9c) in libmpr.so (xml3x2_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
     "x19": ("libJit_fx2_xml19.so", "b51b7a9aebf6be05ee23ac414b0d557e48bdd9f06305e2202f99977781d21059", "apply xml3x2_fx2_v1 (scoped 3:2 XML sidecar cave at 0x69dd8 + Long-GOP AVC level at 0x21ef9c + hook 0x24f7a4 LAST; OFFLINE-EMULATED ONLY)"),
     "x20": ("libJit_fx2_xml20.so", "36c29106861956ac987f821fe3e5fba8bb790a009caf5e10b3485c9f0b87ba21", "put back xml3x2_fx2_v1 (hook 0x24f7a4 FIRST, then AVC level and cave)"),

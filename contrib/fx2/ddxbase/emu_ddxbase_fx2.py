@@ -22,7 +22,7 @@ XN_LIMIT = 0x00CCD000
 # FX2 1.01 addresses
 CAVE = 0x00CCCF40
 CAVE_BYTES = bytes.fromhex(
-    "2b460fb4288840f6681188422ddd308820f4005040f6c001884207d040f68001"
+    "2b460fb4288840f6767188422ddd308820f4005040f6c001884207d040f68001"
     "884203d040f6200188421ed18ab04ff400400090317901f0600141f01001adf8"
     "041002a86946224683f433ff02984ff6ff71884208d00a980b9902aa0d9bc2f6"
     "3bdb0eb083f4e7bd0ab00fbcc2f634db83f4e1bd"
@@ -146,13 +146,13 @@ def run_end_to_end(cp_bytes, patched, mode, rect_h, split_ch,
         for dm in (0x08C0, 0x0880, 0x0820):
             ents.append((
                 struct.pack("<IB", dm, 1 | flip_bits),
-                struct.pack("<BBHHHHBB", attr_flip, 0, 0, 220, 2408, 2408, 1, 0),
-                pack_ddx_list(crop_slice(pxs, 0, 220, 2408, 2408)),
+                struct.pack("<BBHHHHBB", attr_flip, 0, 0, 220, 2408, 3958, 1, 0),
+                pack_ddx_list(crop_slice(pxs, 0, 220, 2408, 3958)),
             ))
             ents.append((
                 struct.pack("<IB", dm, 2 | flip_bits),
-                struct.pack("<BBHHHHBB", attr_flip, 0, 1672, 220, 2592, 2408, 1, 0),
-                pack_ddx_list(crop_slice(pxs, 1672, 220, 2592, 2408)),
+                struct.pack("<BBHHHHBB", attr_flip, 0, 1672, 220, 2592, 3958, 1, 0),
+                pack_ddx_list(crop_slice(pxs, 1672, 220, 2592, 3958)),
             ))
         ents.append((
             struct.pack("<IB", 0xE011, 1 | flip_bits),
@@ -195,7 +195,7 @@ def run_end_to_end(cp_bytes, patched, mode, rect_h, split_ch,
     if mode == 0xE011:
         rect_x, rect_w, rect_y = 0, 2152, 0
     else:
-        rect_y = 220 if rect_h == 2408 else 0
+        rect_y = 220 if rect_h == 3958 else 0
     mu.mem_write(RECT, struct.pack("<HHii", rect_h, rect_w, rect_y, rect_x))
     mu.mem_write(IMG5, struct.pack("<IB", mode, split_ch | flip_bits))
 
@@ -331,26 +331,26 @@ def run_all_tests(cp_bytes):
     assert insns[0].mnemonic == "mov" and insns[0].op_str == "r3, r5"
 
     results = []
-    # 1. Stock 4K 24p/25p (0x08c0, 0x0880 PAL, 0x0820, h=2408) -> fast DMA, 1 lookup only
+    # 1. Stock 4K 24p/25p (0x08c0, 0x0880 PAL, 0x0820, h=3958) -> fast DMA, 1 lookup only
     for dm in (0x08C0, 0x0880, 0x0820):
         for ch in (1, 2):
-            tr, got, exp = run_end_to_end(cp_bytes, True, dm, 2408, ch)
+            tr, got, exp = run_end_to_end(cp_bytes, True, dm, 3958, ch)
             assert tr["cave_entered"] and tr["fast_dma_called"] and not tr["mismatch_called"]
             assert tr["lookup_calls"] == 1
             assert got == exp, f"stock {dm:#x} ch={ch}: {got} != {exp}"
             results.append(f"stock {dm:#x} ch={ch}: fast-DMA exact ({len(got)}/{len(exp)})")
 
-    # 2. Unpatched Open Gate (0x08c0 & 0x0880, h=2848) -> reproduces the exact bug
+    # 2. Unpatched Open Gate (0x08c0 & 0x0880, h=4688) -> reproduces the exact bug
     for dm in (0x08C0, 0x0880):
-        tr_l, got_l, exp_l = run_end_to_end(cp_bytes, False, dm, 2848, 1)
-        tr_r, got_r, exp_r = run_end_to_end(cp_bytes, False, dm, 2848, 2)
+        tr_l, got_l, exp_l = run_end_to_end(cp_bytes, False, dm, 4688, 1)
+        tr_r, got_r, exp_r = run_end_to_end(cp_bytes, False, dm, 4688, 2)
         assert tr_l["mismatch_called"] and got_l != exp_l
-        assert tr_r["mismatch_called"] and len(got_r) == 0
+        assert tr_r["mismatch_called"] and got_r != exp_r
         results.append(f"unpatched OG {dm:#x}: bug reproduced")
 
-    # 3. Patched Open Gate (0x08c0, 0x28c0, 0x0880 PAL, 0x2880 PAL, 0x0820, h=2560/2848) -> 100% exact!
+    # 3. Patched Open Gate (0x08c0, 0x28c0, 0x0880 PAL, 0x2880 PAL, 0x0820, h=3959/4688) -> 100% exact!
     for dm in (0x08C0, 0x28C0, 0x0880, 0x2880, 0x0820):
-        for h in (2560, 2848):
+        for h in (3959, 4688):
             for ch in (1, 2):
                 for fh, fv in ((0, 0), (1, 1)):
                     tr, got, exp = run_end_to_end(cp_bytes, True, dm, h, ch, flip_h=fh, flip_v=fv)
@@ -360,12 +360,12 @@ def run_all_tests(cp_bytes):
             results.append(f"patched OG {dm:#x} h={h}: Left+Right 100% exact")
 
     # 4. Factory-only BASE -> factory pixels exact
-    tr, got, _ = run_end_to_end(cp_bytes, True, 0x0880, 2848, 2, include_base_factory=True, include_base_user=False)
+    tr, got, _ = run_end_to_end(cp_bytes, True, 0x0880, 4688, 2, include_base_factory=True, include_base_user=False)
     assert tr["mismatch_called"] and len(got) == 4
     results.append("patched OG PAL 0x0880 factory-only BASE ch=2: exact (4/4)")
 
     # 5. Fail-safe: neither table has 0x8000 BASE -> fallback to original desc
-    tr, got, _ = run_end_to_end(cp_bytes, True, 0x0880, 2848, 1, include_base_factory=False, include_base_user=False)
+    tr, got, _ = run_end_to_end(cp_bytes, True, 0x0880, 4688, 1, include_base_factory=False, include_base_user=False)
     assert tr["cave_entered"] and tr["lookup_calls"] == 2 and tr["mismatch_called"]
     results.append("patched OG missing-BASE fail-safe: graceful fallback OK")
 

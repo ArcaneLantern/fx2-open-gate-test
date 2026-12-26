@@ -300,7 +300,7 @@ def emulate_all(cp, built, rows_cave, rows_main, g_cave, g_main):
     assert bytes(ram) == bytes(expected_ram)
     for dm in (0x08C0, 0x0880, 0x0820):
         for ch in (1, 2):
-            tr, got, exp = T.run_end_to_end(bytes(ram), False, dm, 2848, ch)
+            tr, got, exp = T.run_end_to_end(bytes(ram), False, dm, 4688, ch)
             assert tr["cave_entered"] and tr["mismatch_called"] and got == exp
 
     # 4. Idempotent re-apply

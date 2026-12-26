@@ -7,7 +7,7 @@ Ports `ddxbase_zv_v1` to **Sony FX2 (`ILME-FX2`, firmware 1.01)** (`cpapp-b.bin`
 ## FX2-Specific Differences vs ZV-E1
 
 1. **Backup slot pointer register**: At `0x00950b44` (`ldr r4, [r7, #0xc]; mov r1, r6; mov r2, r4; bl #0x950df2`), FX2 holds the Backup-slot pointer in **`r4`** (on ZV-E1 it was `sb`). The cave passes `mov r2, r4` to `FN_LOOKUP_DESC = 0x00950df2`.
-2. **PAL open-gate drive mode support**: `bic.w r0, r0, #0x2000` masks the bit-13 flag and matches **`0x0880`/`0x2880`** (PAL 25p/50p) in addition to `0x08c0`/`0x28c0` and `0x0820`/`0x2820` whenever `rect_h > 2408`.
+2. **PAL open-gate drive mode support**: `bic.w r0, r0, #0x2000` masks the bit-13 flag and matches **`0x0880`/`0x2880`** (PAL 25p/50p) in addition to `0x08c0`/`0x28c0` and `0x0820`/`0x2820` whenever `rect_h > 3958` (`0x0f76`; stock 33 MP FX2 16:9 movie height, updated from the earlier 12 MP `2408`/`0x0968` threshold).
 3. **MMU `XN=0` cave placement**: `0x00cccf40..0x00cccfb4` (`116` bytes / `29` words), strictly below `0x00ccd000`. All Thumb-2 emulation maps `.rodata >= 0x00ccd000` with `UC_PROT_READ` ONLY.
 
 ## Steps (`LEVELS["d"] = 5100`, `LEVELS["e"] = 5200`)
