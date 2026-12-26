@@ -192,7 +192,7 @@ WRITE_STEPS = {
 def step_level(key):
     """The library's level number of a step name: the digits at its end (L5 -> 5, K19 -> 19, CP5 -> 5, CF19 -> 19); a name of another shape (check,
     dump, rdD) keeps its old reading, everything after the first letter. Keys of the 6.9K state have two letters because the single letters are all taken."""
-    m = re.fullmatch(r"[A-Z]+(\d+)", key)
+    m = re.fullmatch(r"[A-Za-z]+(\d+)", key)
     return m.group(1) if m else key[1:]
 
 
@@ -253,11 +253,27 @@ EARLIER_LIBS = {
     "03cd0ad02aa8d77993b6252597b5174c41dbd7c0b6a4269ecaf43ace202a3000": "D17 of a kit before 1.4",
 }
 
+WRITE_STEPS.update({
+    # d16 / d17 / e16 / e17: open-gate dead/hot-pixel BASE (0x8000) DDX lookup fix in cpapp-b.bin (ddxbase_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+    "d16": ("libJit_fx2_ddx16.so", "1ba154d5122c4d010bf954561476683de1a51cb6760f66d3fa150366710fb6da", "apply ddxbase_fx2_v1 step 1 (cave: 29 dead-zero words at 0x00cccf40..0x00cccfb4 < 0xccd000; OFFLINE-EMULATED ONLY)"),
+    "d17": ("libJit_fx2_ddx17.so", "be5644a66679e6e0f7d2f53dd12e41d893b6bf43d059dbbd35cb75ccf5a08481", "put back ddxbase_fx2_v1 step 2 (zero 29 cave words at 0x00cccf40..0x00cccfb4)"),
+    "e16": ("libJit_fx2_ddxc16.so", "a49d254e1969ac3694ae12ae5f891e8454efc8de6541314697170e4eaec8c874", "apply ddxbase_fx2_v1 step 2 (1 single atomic commit word at 0x00950b70; OFFLINE-EMULATED ONLY)"),
+    "e17": ("libJit_fx2_ddxc17.so", "b60bc772001dd787c3e332f0a356e27c6e39a79ff53868a1e115d80f702c7fae", "put back ddxbase_fx2_v1 step 1 (1 single atomic commit word at 0x00950b70 back to stock)"),
+    # x19 / x20: scoped 3:2 NRT XML sidecar (.rela.dyn cave 0x69dd8 + hook 0x24f7a4) + Long-GOP AVC level fix (0x21ef9c) in libmpr.so (xml3x2_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+    "x19": ("libJit_fx2_xml19.so", "b51b7a9aebf6be05ee23ac414b0d557e48bdd9f06305e2202f99977781d21059", "apply xml3x2_fx2_v1 (scoped 3:2 XML sidecar cave at 0x69dd8 + Long-GOP AVC level at 0x21ef9c + hook 0x24f7a4 LAST; OFFLINE-EMULATED ONLY)"),
+    "x20": ("libJit_fx2_xml20.so", "36c29106861956ac987f821fe3e5fba8bb790a009caf5e10b3485c9f0b87ba21", "put back xml3x2_fx2_v1 (hook 0x24f7a4 FIRST, then AVC level and cave)"),
+    # c36 / c37 / c38: tiered V30/V60 safe card-speed cap <= 400 Mbps (cardspeed400_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+    "c36": ("libJit_fx2_c36.so", "ae7c554509455a8a30125f0b617211d0b6eec3c53a5b6a348a86f8a866f99aaa", "check (read-only) cardspeed400_fx2_v1: code + data guards and all 10 sites, no write"),
+    "c37": ("libJit_fx2_c37.so", "800af5c38eabf084b941d0b86f88ebfa216a7e3b9e6735d1b63f5290199c340c", "apply cardspeed400_fx2_v1 (allow <= 400 Mbps on V30/V60; keep 500M-1200M blocked; OFFLINE-EMULATED ONLY)"),
+    "c38": ("libJit_fx2_c38.so", "92f01ecd7badad7eb1675fa3aa6fb6c5459e2fb4e72255fcd1006d9c764fb731", "put back cardspeed400_fx2_v1"),
+    # i16 / i17: 4-Axis Anamorphic IBIS Roll Lock in cpapp-b.bin (ibisroll_fx2_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+    "i16": ("libJit_fx2_ibis16.so", "8ca6e2896f7e82135a85ac21f0cf894c096526afedce7aa73989e84555e9a8a5", "apply ibisroll_fx2_v1 (4-axis Anamorphic IBIS Roll Lock: 3 aligned words in cpapp-b.bin; OFFLINE-EMULATED ONLY)"),
+    "i17": ("libJit_fx2_ibis17.so", "1323e7c1995dd57ab51420ca37fedbe1e79566f078d9f3a49b34d08a777bdff9", "put back ibisroll_fx2_v1 (restore 5-axis stock IBIS Roll)"),
+})
+
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-_LVL_BASE = {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300,
-             "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600,
-             "Y": 2700, "E": 2800, "R": 4100, "O": 4200, "C": 4300, "YV": 4400, "YU": 4500, "YZ": 4600}
-LEVELS.update({k: _LVL_BASE.get(re.match(r"[A-Z]+", k).group(0), _LVL_BASE[k[0]]) + int(step_level(k))
+_LVL_BASE = {"L": 200, "S": 300, "N": 500, "B": 700, "H": 800, "F": 900, "Q": 1000, "P": 1100, "K": 1200, "J": 1300, "I": 1400, "G": 1500, "M": 1600, "V": 1700, "A": 1800, "X": 1900, "Z": 2100, "T": 2300, "D": 2500, "U": 2600, "Y": 2700, "E": 2800, "R": 4100, "O": 4200, "C": 4300, "YV": 4400, "YU": 4500, "YZ": 4600, "d": 5100, "e": 5200, "x": 5300, "c": 5400, "i": 5500}
+LEVELS.update({k: _LVL_BASE.get(re.match(r"[A-Za-z]+", k).group(0), _LVL_BASE[k[0]]) + int(step_level(k))
                for k in WRITE_STEPS})
 # Pull request 19 of the public repo (a contributor's, merged 2026-11-29; folded into the map the same day, libraries byte for byte):
 # Steps that change one instruction of appFw.so's in-memory code (helper_fx2/rdhevc.c, s25hevc.c): XAVC S 4K 4:2:2 10-bit records
@@ -281,14 +297,16 @@ def write_result(data):
     text = data.decode("utf8", "replace")
     lines = text.split("\n")
     pick = lambda start: next((ln for ln in lines if ln.startswith(start)), None)
-    outcome = ("UNDO INCOMPLETE" if pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE") else "DONE" if pick("DONE: ") else "NOTHING TO DO" if pick("NOTHING TO DO") else
+    verdict = next((ln for ln in lines if ln.startswith("== level ") and " verdict: " in ln), None)
+    outcome = (("CHECK " + verdict.split("verdict: ", 1)[1].split(":")[0]) if verdict else "UNDO INCOMPLETE" if pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE") else "DONE" if pick("DONE: ") else "NOTHING TO DO" if pick("NOTHING TO DO") else
                "NOT DONE (everything put back)" if pick("NOT DONE: ") else "NOTHING WRITTEN" if any("nothing is written" in ln for ln in lines) else "UNKNOWN")
     problems = [ln for ln in lines if ln.startswith("!!")]
-    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % step_level(WHICH)),
+    hdr_lvl = {"x19": "37", "x20": "38"}.get(WHICH, step_level(WHICH))
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % hdr_lvl),
             "euid": "see the result", "sections": [ln for ln in lines if ln.startswith("== ")], "problems": len(problems),
             "complete": any(ln.startswith("== done") for ln in lines[-3:]),
-            "s3": {"step": WHICH, "what": WRITE_STEPS[WHICH][2], "outcome": outcome, "ok": outcome in ("DONE", "NOTHING TO DO"),
-                   "outcome_line": pick("DONE: ") or pick("NOTHING TO DO") or pick("NOT DONE: ") or pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE"), "problem_lines": problems}}
+            "s3": {"step": WHICH, "what": WRITE_STEPS[WHICH][2], "outcome": outcome, "ok": outcome in ("DONE", "NOTHING TO DO", "CHECK READY", "CHECK APPLIED"),
+                   "outcome_line": verdict or pick("DONE: ") or pick("NOTHING TO DO") or pick("NOT DONE: ") or pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE"), "problem_lines": problems}}
 
 
 def reference():
@@ -592,7 +610,11 @@ def known_answer(session, camera):
 def run_helper(data):
     """What loading the uploaded bytes gives on a model FX2: the real AArch64 code in Unicorn if it is installed, else a canned text."""
     if WHICH in WRITE_STEPS:                        # the write libraries are emulated by helper_fx2/emu_fx2_write.py; here only the session flow is simulated
-        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (step_level(WHICH), step_level(WHICH))
+        if WHICH == "c36":
+            text = "readcheck 1 level 36\neuid 0\n== level 36 verdict: READY: canned\n== done\n"
+        else:
+            hdr_lvl = {"x19": "37", "x20": "38"}.get(WHICH, step_level(WHICH))
+            text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (hdr_lvl, hdr_lvl)
         return text.encode(), "canned"
     try:
         import emu_fx2
